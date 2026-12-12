@@ -52,16 +52,23 @@ model User {
   /// Gewerk-Sichtbarkeit als zusätzliche Datenfilter-Dimension (keine Mandantentrennung).
   gewerkeSichtbarkeit Gewerk[]   @relation("UserGewerkeSichtbarkeit")
 
-  erstellteEintraege      Schichtbucheintrag[] @relation("EintragErsteller")
-  verantwortlicheEintraege Schichtbucheintrag[] @relation("EintragVerantwortlicher")
-  kommentare              EintragKommentar[]
-  hochgeladeneAnhaenge    Anhang[]
-  verantwortlicheBerichte Schichtbericht[]     @relation("BerichtVerantwortlicher")
-  freigegebeneBerichte    Schichtbericht[]     @relation("BerichtFreigeber")
-  uebergebeneUebergaben   Schichtuebergabe[]   @relation("UebergabeUebergeber")
-  uebernommeneUebergaben  Schichtuebergabe[]   @relation("UebergabeUebernehmer")
-  erstellteAnweisungen    Arbeitsanweisung[]   @relation("AnweisungErsteller")
-  anweisungsQuittungen    ArbeitsanweisungQuittung[]
+  erstellteEintraege       Schichtbucheintrag[]       @relation("EintragErsteller")
+  verantwortlicheEintraege Schichtbucheintrag[]       @relation("EintragVerantwortlicher")
+  kommentare               EintragKommentar[]
+  hochgeladeneAnhaenge     Anhang[]
+  verantwortlicheBerichte  Schichtbericht[]           @relation("BerichtVerantwortlicher")
+  freigegebeneBerichte     Schichtbericht[]           @relation("BerichtFreigeber")
+  uebergebeneUebergaben    Schichtuebergabe[]         @relation("UebergabeUebergeber")
+  uebernommeneUebergaben   Schichtuebergabe[]         @relation("UebergabeUebernehmer")
+  erstellteAnweisungen     Arbeitsanweisung[]         @relation("AnweisungErsteller")
+  anweisungsQuittungen     ArbeitsanweisungQuittung[]
+
+  // Modul „Arbeitsplan" (Phase 1)
+  erstellteAufgaben       Aufgabe[]            @relation("AufgabeErsteller")
+  aufgabenZuordnungen     AufgabeMitarbeiter[]
+  verfassteRueckmeldungen Rueckmeldung[]       @relation("RueckmeldungAutor")
+  zielRueckmeldungen      Rueckmeldung[]       @relation("RueckmeldungZielMitarbeiter")
+  zeitbuchungen           Zeitbuchung[]        @relation("ZeitbuchungAusfuehrender")
 
   @@map("users")
 }
@@ -126,10 +133,10 @@ model Gewerk {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  users     User[]               @relation("UserGewerkeSichtbarkeit")
-  eintraege Schichtbucheintrag[]
-  berichte  Schichtbericht[]
-  uebergaben Schichtuebergabe[]
+  users              User[]               @relation("UserGewerkeSichtbarkeit")
+  eintraege          Schichtbucheintrag[]
+  berichte           Schichtbericht[]
+  uebergaben         Schichtuebergabe[]
   arbeitsanweisungen Arbeitsanweisung[]
 
   @@map("gewerke")
@@ -149,9 +156,11 @@ model Fachbereich {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  eintraege        Schichtbucheintrag[]
-  technischePlaetze TechnischerPlatz[]
+  eintraege          Schichtbucheintrag[]
+  technischePlaetze  TechnischerPlatz[]
   arbeitsanweisungen Arbeitsanweisung[]
+  ihAuftraege        IhAuftrag[]
+  aufgaben           Aufgabe[]
 
   @@map("fachbereiche")
 }
@@ -172,8 +181,9 @@ model TechnischerPlatz {
   updatedAt     DateTime  @updatedAt
   deletedAt     DateTime?
 
-  fachbereich Fachbereich? @relation(fields: [fachbereichId], references: [id])
+  fachbereich Fachbereich?         @relation(fields: [fachbereichId], references: [id])
   eintraege   Schichtbucheintrag[]
+  ihAuftraege IhAuftrag[]
 
   @@index([fachbereichId])
   @@map("technische_plaetze")
@@ -206,10 +216,12 @@ model SchichtDefinition {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  eintraege Schichtbucheintrag[]
-  berichte  Schichtbericht[]
-  uebergaben Schichtuebergabe[]
+  eintraege          Schichtbucheintrag[]
+  berichte           Schichtbericht[]
+  uebergaben         Schichtuebergabe[]
   arbeitsanweisungen Arbeitsanweisung[]
+  aufgaben           Aufgabe[]
+  zielRueckmeldungen Rueckmeldung[]       @relation("RueckmeldungZielschicht")
 
   @@map("schicht_definitionen")
 }
@@ -240,24 +252,24 @@ enum EintragTyp {
 }
 
 model Schichtbucheintrag {
-  id          String        @id @default(uuid()) @db.Uuid
+  id                 String        @id @default(uuid()) @db.Uuid
   /// Formulartyp: Schichtinformation (Freitext) oder Störung (strukturiert).
-  typ         EintragTyp    @default(SCHICHTINFORMATION)
+  typ                EintragTyp    @default(SCHICHTINFORMATION)
   /// Zeitpunkt des Ereignisses (kombiniert Datum + Uhrzeit aus dem Lastenheft).
-  zeitpunkt   DateTime
-  prioritaet  Prioritaet    @default(NORMAL)
-  status      EintragStatus @default(OFFEN)
+  zeitpunkt          DateTime
+  prioritaet         Prioritaet    @default(NORMAL)
+  status             EintragStatus @default(OFFEN)
   /// Anzeigetext (bei Störung = Spiegel des Störungs-Felds, damit Suche/Berichte
   /// unverändert funktionieren).
-  beschreibung String
+  beschreibung       String
   /// Nur bei typ=STOERUNG befüllt.
   stoerung           String?
   ursache            String?
   korrekturmassnahme String?
 
   /// Genau ein SAP-IH-Auftrag pro Eintrag (v1: manuelles Referenzfeld mit Validierung).
-  sapIhAuftrag     String?
-  easyFlowTag      String?
+  sapIhAuftrag      String?
+  easyFlowTag       String?
   faelligkeitsdatum DateTime?
 
   /// Beginn/Ende der tatsächlichen Bearbeitung. Werden beim Statuswechsel
@@ -271,20 +283,20 @@ model Schichtbucheintrag {
   weitergegeben   Boolean   @default(false)
   weitergegebenAm DateTime?
 
-  schichtId          String @db.Uuid
-  gewerkId           String @db.Uuid
-  fachbereichId      String @db.Uuid
-  technischerPlatzId String @db.Uuid
-  erstellerId        String @db.Uuid
+  schichtId          String  @db.Uuid
+  gewerkId           String  @db.Uuid
+  fachbereichId      String  @db.Uuid
+  technischerPlatzId String  @db.Uuid
+  erstellerId        String  @db.Uuid
   verantwortlicherId String? @db.Uuid
 
-  schicht          SchichtDefinition @relation(fields: [schichtId], references: [id])
-  gewerk           Gewerk            @relation(fields: [gewerkId], references: [id])
-  fachbereich      Fachbereich       @relation(fields: [fachbereichId], references: [id])
-  technischerPlatz TechnischerPlatz  @relation(fields: [technischerPlatzId], references: [id])
-  ersteller        User              @relation("EintragErsteller", fields: [erstellerId], references: [id])
-  verantwortlicher User?             @relation("EintragVerantwortlicher", fields: [verantwortlicherId], references: [id])
-  schlagwoerter    Schlagwort[]      @relation("EintragSchlagwoerter")
+  schicht          SchichtDefinition  @relation(fields: [schichtId], references: [id])
+  gewerk           Gewerk             @relation(fields: [gewerkId], references: [id])
+  fachbereich      Fachbereich        @relation(fields: [fachbereichId], references: [id])
+  technischerPlatz TechnischerPlatz   @relation(fields: [technischerPlatzId], references: [id])
+  ersteller        User               @relation("EintragErsteller", fields: [erstellerId], references: [id])
+  verantwortlicher User?              @relation("EintragVerantwortlicher", fields: [verantwortlicherId], references: [id])
+  schlagwoerter    Schlagwort[]       @relation("EintragSchlagwoerter")
   kommentare       EintragKommentar[]
   anhaenge         Anhang[]
 
@@ -310,10 +322,10 @@ model Schichtbucheintrag {
 
 /// Kommentar zu einem Eintrag (P3.1) – von Instandhaltern.
 model EintragKommentar {
-  id       String @id @default(uuid()) @db.Uuid
+  id        String @id @default(uuid()) @db.Uuid
   eintragId String @db.Uuid
-  autorId  String @db.Uuid
-  text     String
+  autorId   String @db.Uuid
+  text      String
 
   eintrag Schichtbucheintrag @relation(fields: [eintragId], references: [id], onDelete: Cascade)
   autor   User               @relation(fields: [autorId], references: [id])
@@ -328,19 +340,19 @@ model EintragKommentar {
 /// Dateianhang an einem Schichtbucheintrag (P4.1). Die Binärdaten liegen in
 /// MinIO (S3); hier werden nur Metadaten und der Objekt-Key gehalten.
 model Anhang {
-  id             String @id @default(uuid()) @db.Uuid
-  eintragId      String @db.Uuid
+  id               String @id @default(uuid()) @db.Uuid
+  eintragId        String @db.Uuid
   hochgeladenVonId String @db.Uuid
   /// Ursprünglicher Dateiname (für Download/Anzeige).
-  dateiname      String
-  mime           String
+  dateiname        String
+  mime             String
   /// Dateigröße in Bytes.
-  groesse        Int
+  groesse          Int
   /// Objekt-Key im MinIO-Bucket (nicht öffentlich; Download nur RBAC-geschützt).
-  objectKey      String @unique
+  objectKey        String @unique
 
-  eintrag       Schichtbucheintrag @relation(fields: [eintragId], references: [id], onDelete: Cascade)
-  hochgeladenVon User              @relation(fields: [hochgeladenVonId], references: [id])
+  eintrag        Schichtbucheintrag @relation(fields: [eintragId], references: [id], onDelete: Cascade)
+  hochgeladenVon User               @relation(fields: [hochgeladenVonId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -503,6 +515,201 @@ model ArbeitsanweisungQuittung {
   @@unique([arbeitsanweisungId, userId])
   @@index([userId])
   @@map("arbeitsanweisung_quittungen")
+}
+
+// ---------------------------------------------------------------------------
+// Modul „Arbeitsplan" – Phase 1 (Fundament): vier eigenständige Kernobjekte mit
+// unveränderlichen IDs. IH-Auftrag 1:n Aufgabe 1:n Rückmeldung; Aufgabe 1:n
+// Zeitbuchung. Siehe docs/pflichtenheft-arbeitsplan.md Kap. 2.
+// ---------------------------------------------------------------------------
+
+enum LangtextQuelle {
+  EASYFLOW
+  SAP_KURZTEXT
+  MANUELL
+}
+
+enum AufgabeStatus {
+  GEPLANT
+  GESCHOBEN
+  AN_FOLGESCHICHT
+  NICHT_ERLEDIGT
+  NICHT_MOEGLICH
+  ERLEDIGT
+  STORNIERT
+}
+
+enum AufgabeMitarbeiterRolle {
+  HAUPTVERANTWORTLICH
+  BETEILIGT
+}
+
+/// SAP-IH-Auftrag (2.1): führende Auftragsstammdaten aus SAP. Import-Upsert über
+/// `sapAuftragsnummer`; lokaler Langtext wird NIE vom Import überschrieben.
+model IhAuftrag {
+  id                      String          @id @default(uuid()) @db.Uuid
+  sapAuftragsnummer       String          @unique
+  easyFlowTag             String?
+  kurztext                String
+  langtextLokal           String?
+  langtextQuelle          LangtextQuelle?
+  sapStatus               String?
+  /// Aus SAP-Status abgeleitet; sperrt Neuanlage von Aufgaben (E14).
+  sapAbgeschlossen        Boolean         @default(false)
+  offen                   Boolean         @default(true)
+  kostenGesamt            Decimal?        @db.Decimal(12, 2)
+  /// SAP-Erstellungsdatum, gesondert übernommen (E7).
+  sapErstellungsdatum     DateTime?
+  technischerPlatzId      String?         @db.Uuid
+  technischerPlatzCodeRoh String?
+  fachbereichId           String?         @db.Uuid
+  /// Anlage-Relation folgt in Phase 4 (nur Roh-Spalte für Vorwärtskompatibilität).
+  anlageId                String?         @db.Uuid
+  produktionsbereich      String?
+
+  technischerPlatz TechnischerPlatz? @relation(fields: [technischerPlatzId], references: [id])
+  fachbereich      Fachbereich?      @relation(fields: [fachbereichId], references: [id])
+  aufgaben         Aufgabe[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([technischerPlatzId])
+  @@index([fachbereichId])
+  @@index([anlageId])
+  @@index([offen])
+  @@index([sapAbgeschlossen])
+  @@index([createdAt])
+  @@map("ih_auftraege")
+}
+
+/// Aufgabe (2.2): eigenständiger Arbeitsauftrag zu genau einem IH-Auftrag.
+/// `aufgabenNummer` wird DB-seitig aus einer Sequenz als „AP-000001" vergeben
+/// (E1) und nie wiederverwendet. Vier getrennte Zeit-Dimensionen (E4).
+model Aufgabe {
+  id             String        @id @default(uuid()) @db.Uuid
+  aufgabenNummer String        @unique @default(dbgenerated("('AP-' || lpad(nextval('aufgabe_nummer_seq')::text, 6, '0'))"))
+  ihAuftragId    String        @db.Uuid
+  kurztext       String
+  beschreibung   String
+  prioritaet     Prioritaet    @default(NORMAL)
+  status         AufgabeStatus @default(GEPLANT)
+
+  /// E4 – getrennt geführt; Fälligkeit ändert sich NICHT automatisch bei Verschiebung.
+  ursprPlantermin DateTime?
+  aktPlantermin   DateTime?
+  faelligkeit     DateTime
+  tatsAbschluss   DateTime?
+
+  schichtId     String? @db.Uuid
+  fachbereichId String  @db.Uuid
+  erstellerId   String  @db.Uuid
+
+  stornoGrund          String?
+  wiedereroeffnetGrund String?
+  /// Optimistisches Locking gegen stille Überschreibungen (AP-NF-004).
+  version              Int     @default(1)
+
+  ihAuftrag   IhAuftrag          @relation(fields: [ihAuftragId], references: [id], onDelete: Restrict)
+  schicht     SchichtDefinition? @relation(fields: [schichtId], references: [id])
+  fachbereich Fachbereich        @relation(fields: [fachbereichId], references: [id])
+  ersteller   User               @relation("AufgabeErsteller", fields: [erstellerId], references: [id])
+
+  mitarbeiter    AufgabeMitarbeiter[]
+  rueckmeldungen Rueckmeldung[]
+  zeitbuchungen  Zeitbuchung[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([ihAuftragId])
+  @@index([status])
+  @@index([prioritaet])
+  @@index([aktPlantermin])
+  @@index([faelligkeit])
+  @@index([fachbereichId])
+  @@index([erstellerId])
+  @@map("aufgaben")
+}
+
+/// Mitarbeiterzuordnung (2.5, D04): genau EIN aktiver Hauptverantwortlicher je
+/// Aufgabe, dazu optionale Beteiligte. Gültigkeit von/bis für Historie.
+model AufgabeMitarbeiter {
+  id         String                  @id @default(uuid()) @db.Uuid
+  aufgabeId  String                  @db.Uuid
+  userId     String                  @db.Uuid
+  rolle      AufgabeMitarbeiterRolle
+  gueltigVon DateTime                @default(now())
+  gueltigBis DateTime?
+
+  aufgabe Aufgabe @relation(fields: [aufgabeId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([aufgabeId])
+  @@index([userId])
+  @@map("aufgabe_mitarbeiter")
+}
+
+/// Rückmeldung (2.3): eigenständiges, unveränderliches Ereignis zur Aufgabe.
+/// Korrektur = neue referenzierte Rückmeldung (nie In-Place).
+model Rueckmeldung {
+  id                       String        @id @default(uuid()) @db.Uuid
+  aufgabeId                String        @db.Uuid
+  text                     String
+  statusEntscheidung       AufgabeStatus
+  autorId                  String        @db.Uuid
+  zieltermin               DateTime?
+  zielschichtId            String?       @db.Uuid
+  zielMitarbeiterId        String?       @db.Uuid
+  grund                    String?
+  korrigiertRueckmeldungId String?       @db.Uuid
+
+  aufgabe         Aufgabe            @relation(fields: [aufgabeId], references: [id], onDelete: Cascade)
+  autor           User               @relation("RueckmeldungAutor", fields: [autorId], references: [id])
+  zielschicht     SchichtDefinition? @relation("RueckmeldungZielschicht", fields: [zielschichtId], references: [id])
+  zielMitarbeiter User?              @relation("RueckmeldungZielMitarbeiter", fields: [zielMitarbeiterId], references: [id])
+  korrigiert      Rueckmeldung?      @relation("RueckmeldungKorrektur", fields: [korrigiertRueckmeldungId], references: [id])
+  korrekturen     Rueckmeldung[]     @relation("RueckmeldungKorrektur")
+
+  createdAt DateTime @default(now())
+
+  @@index([aufgabeId])
+  @@index([autorId])
+  @@index([createdAt])
+  @@map("rueckmeldungen")
+}
+
+/// Zeitbuchung (2.4): eigenständiger Zeitdatensatz, nie automatisch aus einer
+/// Rückmeldung erzeugt. Rohwerte unverändert; `dauerMinuten5` = auf 5 Min
+/// gerundet (D09, Summenbasis). Korrektur = neuer Datensatz, Altversion ungültig.
+model Zeitbuchung {
+  id              String   @id @default(uuid()) @db.Uuid
+  aufgabeId       String   @db.Uuid
+  ausfuehrenderId String   @db.Uuid
+  beginn          DateTime
+  ende            DateTime
+  dauerMinutenRoh Int
+  dauerMinuten5   Int
+  rueckmeldungId  String?  @db.Uuid
+  korrekturVonId  String?  @db.Uuid
+  korrekturGrund  String?
+  gueltig         Boolean  @default(true)
+
+  aufgabe       Aufgabe       @relation(fields: [aufgabeId], references: [id], onDelete: Cascade)
+  ausfuehrender User          @relation("ZeitbuchungAusfuehrender", fields: [ausfuehrenderId], references: [id])
+  korrekturVon  Zeitbuchung?  @relation("ZeitbuchungKorrektur", fields: [korrekturVonId], references: [id])
+  korrekturen   Zeitbuchung[] @relation("ZeitbuchungKorrektur")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([aufgabeId])
+  @@index([ausfuehrenderId])
+  @@index([beginn])
+  @@index([gueltig])
+  @@map("zeitbuchungen")
 }
 
 /// Globale App-Einstellungen als Key-Value (P: konfigurierbare UI). Aktuell

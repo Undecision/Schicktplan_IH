@@ -100,3 +100,14 @@ Aktueller Stand:
   SAP-/TAG-Validierung, Kommentare, Gewerk-Sichtbarkeitsfilter und
   Bearbeitungsregel (Ersteller/Meister); UI mit farbcodierter Liste, Filter,
   Detailansicht und Erfassungs-/Bearbeitungsformular
+
+### Modul „Arbeitsplan" (Erweiterung)
+
+Grundlage: `docs/pflichtenheft-arbeitsplan.md` (V0.2).
+
+- **Phase 1 (Fundament)** – Datenmodell der vier getrennten Kernobjekte
+  (IH-Auftrag, Aufgabe, Rückmeldung, Zeitbuchung) mit unveränderlichen IDs,
+  Aufgabennummer `AP-000001`, getrennten Terminfeldern, Mehrfachzuordnung
+  (ein Hauptverantwortlicher + Beteiligte), 5-Minuten-Zeitrundung; neue
+  RBAC-Berechtigungen und Rolle „Arbeitsvorbereitung"; automatisierte
+  Integritätstests AT-31–36

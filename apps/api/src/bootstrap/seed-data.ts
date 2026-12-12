@@ -41,6 +41,24 @@ const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = PERMISSION_LABELS
  * Instandhalter, jeweils nach Gewerk. „eintraege:update:fremde" erlaubt das
  * Bearbeiten fremder Einträge (Administrator, Meister, Schichtleiter).
  */
+/**
+ * Arbeitsplan-Berechtigungen der planenden Rollen (Meister, Schichtleiter,
+ * Arbeitsvorbereitung) gemäß Rollenmatrix (LH Tab. 16 / E6). SAP-/WPL-Import
+ * ist dort als „konfigurierbar" markiert und daher NICHT im Standard enthalten
+ * (nur Administrator erhält ihn über das vollständige PERMISSIONS-Set).
+ */
+const ARBEITSPLAN_PLANER: readonly PermissionKey[] = [
+  "arbeitsplan:aufgaben:read:eigene",
+  "arbeitsplan:aufgaben:manage",
+  "arbeitsplan:aufgaben:wiedereroeffnen",
+  "arbeitsplan:aufgaben:faelligkeit",
+  "arbeitsplan:storno",
+  "arbeitsplan:planung:read",
+  "arbeitsplan:zeit:korrigieren:fremde",
+  "arbeitsplan:wartungsuebergabe",
+  "arbeitsplan:export",
+];
+
 const ROLE_PERMISSIONS: Record<Rolle, readonly PermissionKey[]> = {
   [Rolle.ADMINISTRATOR]: PERMISSIONS,
   [Rolle.MEISTER]: [
@@ -55,6 +73,7 @@ const ROLE_PERMISSIONS: Record<Rolle, readonly PermissionKey[]> = {
     "berichte:read",
     "berichte:freigeben",
     "audit:read",
+    ...ARBEITSPLAN_PLANER,
   ],
   [Rolle.SCHICHTLEITER]: [
     "eintraege:create",
@@ -68,6 +87,7 @@ const ROLE_PERMISSIONS: Record<Rolle, readonly PermissionKey[]> = {
     "berichte:read",
     "berichte:freigeben",
     "audit:read",
+    ...ARBEITSPLAN_PLANER,
   ],
   [Rolle.INSTANDHALTER]: [
     "eintraege:create",
@@ -76,6 +96,15 @@ const ROLE_PERMISSIONS: Record<Rolle, readonly PermissionKey[]> = {
     "eintraege:comment",
     "eintraege:attach",
     "anweisungen:read",
+    "arbeitsplan:aufgaben:read:eigene",
+  ],
+  // Arbeitsvorbereitung (E6): planende Rolle wie Meister im Arbeitsplan, zusätzlich
+  // lesender Schichtbuch-Zugriff. Import bleibt konfigurierbar (nur Admin im Standard).
+  [Rolle.ARBEITSVORBEREITUNG]: [
+    "eintraege:read",
+    "berichte:read",
+    "anweisungen:read",
+    ...ARBEITSPLAN_PLANER,
   ],
   [Rolle.LESEBERECHTIGTE]: ["eintraege:read", "berichte:read", "anweisungen:read"],
 };

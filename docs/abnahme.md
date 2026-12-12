@@ -31,6 +31,24 @@ Abnahmetermin ausfüllen (✅/❌/Anmerkung).
 - Globales Rate-Limit aktiv; Security-Header (Helmet) gesetzt; Eingaben
   validiert/whitelisted.
 
+## Modul „Arbeitsplan" – Phase 1 (Fundament)
+
+Datenmodell der vier getrennten Kernobjekte (IH-Auftrag, Aufgabe, Rückmeldung,
+Zeitbuchung), RBAC-Berechtigungen und die verbindlichen Integritätstests.
+
+- **Integritätstests AT-31–36** (Objekttrennung, Pflichtenheft Kap. 8) sind als
+  automatisierte Integrationstests gegen eine echte DB umgesetzt:
+  `apps/api/test/arbeitsplan-integritaet.e2e-spec.ts`. Ausführen mit gesetzter
+  `DATABASE_URL` und angewendeten Migrationen:
+  `pnpm --filter @schichtbuch/api exec jest --config ./test/jest-e2e.json arbeitsplan`.
+- **Zeitlogik (D09)**: 5-Minuten-Rundung + Überschneidungsprüfung – Unit-Tests
+  `apps/api/src/arbeitsplan/zeit.util.spec.ts`.
+- **RBAC (E6)**: neue Rolle „Arbeitsvorbereitung" + `arbeitsplan:*`-Berechtigungen;
+  Administrator erhält automatisch alle (Seed/`syncBerechtigungen`).
+
+Die vollständige Tabelle AT-37–65 (Entscheidungsprotokoll) wird mit den jeweiligen
+Phasen ergänzt (U11).
+
 ## Durchgängiger Abnahme-Durchlauf
 
 „3 Gewerke parallel → Einträge (mit SAP/TAG, Anhängen) → Suche/Filter →

@@ -17,3 +17,4 @@ export * from "./uebergaben";
 export * from "./reporting";
 export * from "./dsgvo";
 export * from "./arbeitsanweisungen";
+export * from "./arbeitsplan";

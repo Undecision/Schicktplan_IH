@@ -12,6 +12,8 @@ export enum Rolle {
   MEISTER = "Meister",
   SCHICHTLEITER = "Schichtleiter",
   INSTANDHALTER = "Instandhalter",
+  /** Arbeitsvorbereitung (Modul „Arbeitsplan", Entscheidung E6). */
+  ARBEITSVORBEREITUNG = "Arbeitsvorbereitung",
   LESEBERECHTIGTE = "Leseberechtigte",
 }
 
@@ -20,6 +22,7 @@ export const ROLLEN = [
   Rolle.MEISTER,
   Rolle.SCHICHTLEITER,
   Rolle.INSTANDHALTER,
+  Rolle.ARBEITSVORBEREITUNG,
   Rolle.LESEBERECHTIGTE,
 ] as const;
 

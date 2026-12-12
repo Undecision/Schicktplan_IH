@@ -30,6 +30,7 @@ import { PdfModule } from "./pdf/pdf.module";
 import { ReportingModule } from "./reporting/reporting.module";
 import { DsgvoModule } from "./dsgvo/dsgvo.module";
 import { IntegrationModule } from "./integration/integration.module";
+import { ArbeitsplanModule } from "./arbeitsplan/arbeitsplan.module";
 import { BootstrapModule } from "./bootstrap/bootstrap.module";
 
 @Module({
@@ -76,6 +77,7 @@ import { BootstrapModule } from "./bootstrap/bootstrap.module";
     ReportingModule,
     DsgvoModule,
     IntegrationModule,
+    ArbeitsplanModule,
     BootstrapModule,
     HealthModule,
   ],
