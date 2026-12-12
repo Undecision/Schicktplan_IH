@@ -12,6 +12,9 @@ import { AdminPage } from "@/pages/admin-page";
 import { MeineAufgabenPage } from "@/features/arbeitsplan/meine-aufgaben-page";
 import { AufgabeDetailPage } from "@/features/arbeitsplan/aufgabe-detail-page";
 import { TagesuebersichtPage } from "@/features/arbeitsplan/tagesuebersicht-page";
+import { AuftragsuebersichtPage } from "@/features/arbeitsplan/auftragsuebersicht-page";
+import { AuftragDetailPage } from "@/features/arbeitsplan/auftrag-detail-page";
+import { RueckmeldungsuebersichtPage } from "@/features/arbeitsplan/rueckmeldungsuebersicht-page";
 import { LoginPage } from "@/features/auth/login-page";
 import { ProfilePage } from "@/features/auth/profile-page";
 import { RequireAuth, RequirePermissionRoute } from "@/features/auth/protected-route";
@@ -117,6 +120,33 @@ export const router = createBrowserRouter([
           </RequirePermissionRoute>
         ),
         handle: { title: "Tagesübersicht", subtitle: "Gebuchte Zeiten des Tages" },
+      },
+      {
+        path: "arbeitsplan/planung",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:planung:read">
+            <AuftragsuebersichtPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Planung", subtitle: "IH-Aufträge und Aufgabenplanung" },
+      },
+      {
+        path: "arbeitsplan/planung/:id",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:planung:read">
+            <AuftragDetailPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "IH-Auftrag", subtitle: "Aufgaben, Zeiten und Export" },
+      },
+      {
+        path: "arbeitsplan/rueckmeldungen",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:planung:read">
+            <RueckmeldungsuebersichtPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Rückmeldungen", subtitle: "Werksweite Rückmeldungsübersicht" },
       },
       {
         path: "admin",

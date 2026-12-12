@@ -9,6 +9,9 @@ import { ZeitbuchungenController } from "./zeitbuchungen.controller";
 import { ZeitbuchungenService } from "./zeitbuchungen.service";
 import { BenachrichtigungenController } from "./benachrichtigungen.controller";
 import { BenachrichtigungenService } from "./benachrichtigungen.service";
+import { RueckmeldungenController } from "./rueckmeldungen.controller";
+import { ExportController } from "./export.controller";
+import { ArbeitsplanExportService } from "./arbeitsplan-export.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -24,6 +27,8 @@ import { BenachrichtigungenService } from "./benachrichtigungen.service";
     AufgabenController,
     ZeitbuchungenController,
     BenachrichtigungenController,
+    RueckmeldungenController,
+    ExportController,
   ],
   providers: [
     IhAuftraegeService,
@@ -31,6 +36,7 @@ import { BenachrichtigungenService } from "./benachrichtigungen.service";
     RueckmeldungenService,
     ZeitbuchungenService,
     BenachrichtigungenService,
+    ArbeitsplanExportService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })

@@ -8,6 +8,7 @@ import { AufgabenService } from "./aufgaben.service";
 import { RueckmeldungenService } from "./rueckmeldungen.service";
 import { CreateAufgabeDto } from "./dto/create-aufgabe.dto";
 import { CreateRueckmeldungDto } from "./dto/create-rueckmeldung.dto";
+import { DuplizierenAufgabeDto } from "./dto/duplizieren.dto";
 import {
   FaelligkeitDto,
   StornoAufgabeDto,
@@ -39,6 +40,17 @@ export class AufgabenController {
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateAufgabeDto) {
     return this.service.create(user, dto);
+  }
+
+  @Audited("Aufgabe")
+  @RequirePermissions("arbeitsplan:aufgaben:manage")
+  @Post(":id/duplizieren")
+  duplizieren(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: DuplizierenAufgabeDto,
+  ) {
+    return this.service.duplizieren(user, id, dto);
   }
 
   @Audited("Rueckmeldung")

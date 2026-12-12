@@ -7,6 +7,9 @@ import {
   istOffenerStatus,
   type AuthenticatedUser,
   type CreateRueckmeldungRequest,
+  type Paginated,
+  type RueckmeldungFilter,
+  type RueckmeldungUebersichtItem,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { BenachrichtigungenService } from "./benachrichtigungen.service";
@@ -55,6 +58,79 @@ export class RueckmeldungenService {
       await this.wendeStatusAn(tx, user, aufgabe, dto);
       return rueckmeldung;
     });
+  }
+
+  /**
+   * Werksweite Rückmeldungsübersicht (E21) mit Filtern und Paginierung. Jede
+   * Zeile ist ein unveränderliches Rückmeldeereignis inkl. Aufgaben-/SAP-Bezug.
+   */
+  async uebersicht(
+    filter: RueckmeldungFilter = {},
+  ): Promise<Paginated<RueckmeldungUebersichtItem>> {
+    const page = Math.max(1, filter.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filter.pageSize ?? 25));
+
+    const where: Prisma.RueckmeldungWhereInput = {};
+    if (filter.q?.trim()) {
+      const q = filter.q.trim();
+      where.OR = [
+        { text: { contains: q, mode: "insensitive" } },
+        { grund: { contains: q, mode: "insensitive" } },
+        { aufgabe: { kurztext: { contains: q, mode: "insensitive" } } },
+        { aufgabe: { aufgabenNummer: { contains: q, mode: "insensitive" } } },
+      ];
+    }
+    if (filter.statusEntscheidung) where.statusEntscheidung = filter.statusEntscheidung;
+    if (filter.autorId) where.autorId = filter.autorId;
+    if (filter.ihAuftragId) where.aufgabe = { ihAuftragId: filter.ihAuftragId };
+    if (filter.von || filter.bis) {
+      where.createdAt = {};
+      if (filter.von) where.createdAt.gte = new Date(`${filter.von}T00:00:00`);
+      if (filter.bis) {
+        const bis = new Date(`${filter.bis}T00:00:00`);
+        bis.setDate(bis.getDate() + 1);
+        where.createdAt.lt = bis;
+      }
+    }
+
+    const [rows, total] = await Promise.all([
+      this.prisma.rueckmeldung.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          aufgabe: {
+            select: {
+              id: true,
+              aufgabenNummer: true,
+              kurztext: true,
+              ihAuftrag: { select: { sapAuftragsnummer: true } },
+            },
+          },
+          autor: { select: { name: true } },
+          zielschicht: { select: { name: true } },
+          zielMitarbeiter: { select: { name: true } },
+        },
+      }),
+      this.prisma.rueckmeldung.count({ where }),
+    ]);
+
+    const items: RueckmeldungUebersichtItem[] = rows.map((r) => ({
+      id: r.id,
+      createdAt: r.createdAt.toISOString(),
+      aufgabeId: r.aufgabe.id,
+      aufgabenNummer: r.aufgabe.aufgabenNummer,
+      aufgabeKurztext: r.aufgabe.kurztext,
+      sapAuftragsnummer: r.aufgabe.ihAuftrag.sapAuftragsnummer,
+      statusEntscheidung: r.statusEntscheidung as AufgabeStatus,
+      text: r.text,
+      grund: r.grund,
+      autorName: r.autor.name,
+      zielschichtName: r.zielschicht?.name ?? null,
+      zielMitarbeiterName: r.zielMitarbeiter?.name ?? null,
+    }));
+    return { items, total, page, pageSize };
   }
 
   private pruefePflichtfelder(dto: CreateRueckmeldungRequest) {

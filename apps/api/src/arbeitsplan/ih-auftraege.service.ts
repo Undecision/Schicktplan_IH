@@ -1,8 +1,22 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { LangtextQuelle } from "@prisma/client";
-import type { CreateIhAuftragRequest } from "@schichtbuch/shared";
+import { AufgabeStatus as PrismaAufgabeStatus, LangtextQuelle, Prisma } from "@prisma/client";
+import type {
+  CreateIhAuftragRequest,
+  IhAuftragFilter,
+  IhAuftragListItem,
+  Paginated,
+} from "@schichtbuch/shared";
 import { istOffenerStatus } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
+
+/** Offene (noch zu bearbeitende) Aufgabenstatus als Prisma-Enum für DB-Filter (E14). */
+const OFFENE_STATUS: PrismaAufgabeStatus[] = [
+  PrismaAufgabeStatus.GEPLANT,
+  PrismaAufgabeStatus.GESCHOBEN,
+  PrismaAufgabeStatus.AN_FOLGESCHICHT,
+  PrismaAufgabeStatus.NICHT_ERLEDIGT,
+  PrismaAufgabeStatus.NICHT_MOEGLICH,
+];
 
 /**
  * SAP-IH-Aufträge (Modul „Arbeitsplan", Kernobjekt 1). In Phase 1 wird das
@@ -13,18 +27,80 @@ import { PrismaService } from "../prisma/prisma.service";
 export class IhAuftraegeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  list() {
-    return this.prisma.ihAuftrag.findMany({
-      where: { deletedAt: null },
-      orderBy: { createdAt: "desc" },
+  /**
+   * Gefilterte, paginierte Auftragsübersicht (Planung). Pro Auftrag werden die
+   * Aufgabenzahlen (gesamt/offen) sowie der E14-Konflikt mitgeliefert.
+   */
+  async list(filter: IhAuftragFilter = {}): Promise<Paginated<IhAuftragListItem>> {
+    const page = Math.max(1, filter.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filter.pageSize ?? 25));
+
+    const where: Prisma.IhAuftragWhereInput = { deletedAt: null };
+    if (filter.q?.trim()) {
+      const q = filter.q.trim();
+      where.OR = [
+        { sapAuftragsnummer: { contains: q, mode: "insensitive" } },
+        { kurztext: { contains: q, mode: "insensitive" } },
+        { easyFlowTag: { contains: q, mode: "insensitive" } },
+      ];
+    }
+    if (typeof filter.offen === "boolean") where.offen = filter.offen;
+    if (typeof filter.sapAbgeschlossen === "boolean")
+      where.sapAbgeschlossen = filter.sapAbgeschlossen;
+    if (filter.fachbereichId) where.fachbereichId = filter.fachbereichId;
+    // Konfliktvorfilter (E14): abgeschlossen + mind. eine offene Aufgabe.
+    if (filter.nurKonflikt) {
+      where.sapAbgeschlossen = true;
+      where.aufgaben = { some: { deletedAt: null, status: { in: OFFENE_STATUS } } };
+    }
+
+    const [rows, total] = await Promise.all([
+      this.prisma.ihAuftrag.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          fachbereich: { select: { name: true } },
+          aufgaben: { where: { deletedAt: null }, select: { status: true } },
+        },
+      }),
+      this.prisma.ihAuftrag.count({ where }),
+    ]);
+
+    const items: IhAuftragListItem[] = rows.map((r) => {
+      const offene = r.aufgaben.filter((a) => istOffenerStatus(a.status)).length;
+      return {
+        id: r.id,
+        sapAuftragsnummer: r.sapAuftragsnummer,
+        easyFlowTag: r.easyFlowTag,
+        kurztext: r.kurztext,
+        sapStatus: r.sapStatus,
+        sapAbgeschlossen: r.sapAbgeschlossen,
+        offen: r.offen,
+        produktionsbereich: r.produktionsbereich,
+        fachbereichName: r.fachbereich?.name ?? null,
+        anzahlAufgaben: r.aufgaben.length,
+        anzahlOffeneAufgaben: offene,
+        hatKonflikt: r.sapAbgeschlossen && offene > 0,
+        createdAt: r.createdAt.toISOString(),
+      };
     });
+    return { items, total, page, pageSize };
   }
 
   async findOne(id: string) {
     const auftrag = await this.prisma.ihAuftrag.findFirst({
       where: { id, deletedAt: null },
       include: {
-        aufgaben: { where: { deletedAt: null }, orderBy: { createdAt: "desc" } },
+        aufgaben: {
+          where: { deletedAt: null },
+          orderBy: { createdAt: "desc" },
+          include: {
+            mitarbeiter: { include: { user: { select: { id: true, name: true } } } },
+            zeitbuchungen: { where: { gueltig: true }, select: { dauerMinuten5: true } },
+          },
+        },
         technischerPlatz: true,
         fachbereich: true,
       },
@@ -32,7 +108,15 @@ export class IhAuftraegeService {
     if (!auftrag) throw new NotFoundException("IH-Auftrag nicht gefunden.");
     // Konflikt (E14): SAP-Auftrag ist abgeschlossen, hat aber noch offene Aufgaben.
     const hatOffeneAufgaben = auftrag.aufgaben.some((a) => istOffenerStatus(a.status));
-    return { ...auftrag, hatKonflikt: auftrag.sapAbgeschlossen && hatOffeneAufgaben };
+    const gebuchteMinuten = auftrag.aufgaben.reduce(
+      (summe, a) => summe + a.zeitbuchungen.reduce((s, z) => s + z.dauerMinuten5, 0),
+      0,
+    );
+    return {
+      ...auftrag,
+      hatKonflikt: auftrag.sapAbgeschlossen && hatOffeneAufgaben,
+      gebuchteMinuten,
+    };
   }
 
   create(dto: CreateIhAuftragRequest) {

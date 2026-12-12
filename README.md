@@ -115,3 +115,7 @@ Grundlage: `docs/pflichtenheft-arbeitsplan.md` (V0.2).
   Statuslogik (D02/D03), Zeitbuchung mit 5-Minuten-Rundung und Tagesübersicht,
   In-App-Benachrichtigungen bei Zuweisung und Übergabe (D01); Frontend
   „Meine Aufgaben" inkl. Benachrichtigungs-Glocke
+- **Phase 3 (Planung)** – IH-Auftragsübersicht (Filter/Pagination/Konflikt)
+  und -detail, Aufgabenerstellung/-zuweisung, Duplizieren (D07),
+  Rückmeldungsübersicht (E21) und Exporte als XLSX/PDF (D08); ohne den
+  dateibasierten SAP-Import (folgt mit Mustern U01)

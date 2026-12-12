@@ -11,6 +11,8 @@ import {
   Wrench,
   ListChecks,
   CalendarClock,
+  ClipboardPen,
+  MessagesSquare,
 } from "lucide-react";
 import type { PermissionKey } from "@schichtbuch/shared";
 import { cn } from "@/lib/utils";
@@ -47,6 +49,18 @@ const navItems: NavItem[] = [
     label: "Tagesübersicht",
     icon: CalendarClock,
     permission: "arbeitsplan:aufgaben:read:eigene",
+  },
+  {
+    to: "/arbeitsplan/planung",
+    label: "Planung",
+    icon: ClipboardPen,
+    permission: "arbeitsplan:planung:read",
+  },
+  {
+    to: "/arbeitsplan/rueckmeldungen",
+    label: "Rückmeldungen",
+    icon: MessagesSquare,
+    permission: "arbeitsplan:planung:read",
   },
   { to: "/uebergabe", label: "Übergabe", icon: ArrowLeftRight },
   { to: "/berichte", label: "Berichte", icon: BarChart3 },

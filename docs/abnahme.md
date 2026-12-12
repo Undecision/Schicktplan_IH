@@ -65,6 +65,26 @@ Tagesübersicht und In-App-Benachrichtigungen (D01).
   Aufgabendetail mit Rückmelde- und Zeitbuchungsdialog, Tagesübersicht und
   Benachrichtigungs-Glocke im Kopfbereich.
 
+## Modul „Arbeitsplan" – Phase 3 (Planung, ohne SAP-Import-Connector)
+
+Auftragsübersicht/-detail, Aufgabenerstellung/-zuweisung, Duplizieren (D07),
+Rückmeldungsübersicht (E21) und Exporte (D08). Der dateibasierte SAP-Import
+(E7, U01) ist bewusst noch nicht enthalten (folgt nach Mustern U01); IH-Aufträge
+werden in dieser Phase manuell angelegt.
+
+- **Integrationstests** `apps/api/test/arbeitsplan-phase3.e2e-spec.ts`:
+  Auftragsübersicht mit Aufgabenzahlen und Suche, Konflikt-Filter (E14),
+  Duplizieren (D07: neue Nummer, GEPLANT, ohne Rückmeldungen/Zeiten, SAP-Bezug
+  vererbt), Rückmeldungsübersicht mit Statusfilter (E21).
+- **Duplizieren (D07)** erzeugt eine neue ID + Aufgabennummer, Status GEPLANT,
+  ohne Alt-Rückmeldungen/-Zeiten; der SAP-Auftrag (Pflicht-Bezug) wird vererbt.
+- **Exporte (D08)**: XLSX (ExcelJS) und PDF (Chromium) für Planung,
+  Rückmeldungen und Zeitbuchungen über `GET /arbeitsplan/export?typ=…&format=…`
+  (Berechtigung `arbeitsplan:export`).
+- **Frontend** – Auftragsübersicht (Filter/Pagination/Konfliktanzeige),
+  Auftragsdetail mit Aufgabenerstellung, Duplizieren und Export, werksweite
+  Rückmeldungsübersicht.
+
 Die vollständige Tabelle AT-37–65 (Entscheidungsprotokoll) wird mit den jeweiligen
 Phasen ergänzt (U11).
 

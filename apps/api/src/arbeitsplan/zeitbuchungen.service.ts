@@ -4,10 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import {
   type AuthenticatedUser,
   type CreateZeitbuchungRequest,
   type KorrekturZeitbuchungRequest,
+  type ZeitbuchungExportFilter,
+  type ZeitbuchungExportItem,
   type ZeitbuchungTagesuebersicht,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
@@ -135,6 +138,47 @@ export class ZeitbuchungenService {
       positionen,
       summeMinuten: positionen.reduce((s, p) => s + p.dauerMinuten5, 0),
     };
+  }
+
+  /** Gültige Zeitbuchungen für den Export (D08), gefiltert, ohne Paginierung. */
+  async exportListe(filter: ZeitbuchungExportFilter = {}): Promise<ZeitbuchungExportItem[]> {
+    const where: Prisma.ZeitbuchungWhereInput = { gueltig: true };
+    if (filter.ausfuehrenderId) where.ausfuehrenderId = filter.ausfuehrenderId;
+    if (filter.ihAuftragId) where.aufgabe = { ihAuftragId: filter.ihAuftragId };
+    if (filter.von || filter.bis) {
+      where.beginn = {};
+      if (filter.von) where.beginn.gte = new Date(`${filter.von}T00:00:00`);
+      if (filter.bis) {
+        const bis = new Date(`${filter.bis}T00:00:00`);
+        bis.setDate(bis.getDate() + 1);
+        where.beginn.lt = bis;
+      }
+    }
+    const rows = await this.prisma.zeitbuchung.findMany({
+      where,
+      orderBy: { beginn: "desc" },
+      take: 5000,
+      include: {
+        ausfuehrender: { select: { name: true } },
+        aufgabe: {
+          select: {
+            aufgabenNummer: true,
+            kurztext: true,
+            ihAuftrag: { select: { sapAuftragsnummer: true } },
+          },
+        },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      aufgabenNummer: r.aufgabe.aufgabenNummer,
+      aufgabeKurztext: r.aufgabe.kurztext,
+      sapAuftragsnummer: r.aufgabe.ihAuftrag.sapAuftragsnummer,
+      ausfuehrenderName: r.ausfuehrender.name,
+      beginn: r.beginn.toISOString(),
+      ende: r.ende.toISOString(),
+      dauerMinuten5: r.dauerMinuten5,
+    }));
   }
 
   /** Summe der gültigen, gerundeten Dauer je Aufgabe (D09). */

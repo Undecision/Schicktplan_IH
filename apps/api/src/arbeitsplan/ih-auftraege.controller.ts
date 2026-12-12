@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import { Audited } from "../audit/decorators/audited.decorator";
 import { IhAuftraegeService } from "./ih-auftraege.service";
 import { CreateIhAuftragDto } from "./dto/create-ih-auftrag.dto";
+import { IhAuftragQueryDto } from "./dto/planung.query.dto";
 
 @ApiTags("arbeitsplan")
 @Controller("arbeitsplan/ih-auftraege")
@@ -12,8 +13,8 @@ export class IhAuftraegeController {
 
   @RequirePermissions("arbeitsplan:planung:read")
   @Get()
-  list() {
-    return this.service.list();
+  list(@Query() query: IhAuftragQueryDto) {
+    return this.service.list(query);
   }
 
   @RequirePermissions("arbeitsplan:planung:read")

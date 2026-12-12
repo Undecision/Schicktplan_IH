@@ -11,6 +11,7 @@ import {
   istOffenerStatus,
   type AuthenticatedUser,
   type CreateAufgabeRequest,
+  type DuplizierenAufgabeRequest,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { BenachrichtigungenService } from "./benachrichtigungen.service";
@@ -126,6 +127,91 @@ export class AufgabenService {
       `${user.name} hat die Aufgabe „${aufgabe.kurztext}" angelegt und zugewiesen.`,
     );
     return aufgabe;
+  }
+
+  /**
+   * Dupliziert eine Aufgabe (D07): neue ID + neue Aufgabennummer, Status GEPLANT,
+   * OHNE Rückmeldungen und OHNE Zeitbuchungen. Der SAP-Bezug (IH-Auftrag) ist
+   * verpflichtend und wird vom Original übernommen. Plan-/Fälligkeitstermin und
+   * Mitarbeiterzuordnung werden übernommen, können aber überschrieben werden.
+   */
+  async duplizieren(
+    user: AuthenticatedUser,
+    quelleId: string,
+    dto: DuplizierenAufgabeRequest = {},
+  ) {
+    const quelle = await this.prisma.aufgabe.findFirst({
+      where: { id: quelleId, deletedAt: null },
+      include: { mitarbeiter: { where: { gueltigBis: null } } },
+    });
+    if (!quelle) throw new NotFoundException("Aufgabe nicht gefunden.");
+
+    const auftrag = await this.prisma.ihAuftrag.findFirst({
+      where: { id: quelle.ihAuftragId, deletedAt: null },
+    });
+    if (!auftrag) throw new NotFoundException("IH-Auftrag des Originals nicht gefunden.");
+    if (auftrag.sapAbgeschlossen && !this.hat(user, "arbeitsplan:sap-abschluss:ausnahme")) {
+      throw new ForbiddenException(
+        "Der SAP-Auftrag ist abgeschlossen. Duplizieren nur mit gesonderter Berechtigung.",
+      );
+    }
+
+    const originalHv = quelle.mitarbeiter.find(
+      (m) => m.rolle === AufgabeMitarbeiterRolle.HAUPTVERANTWORTLICH,
+    );
+    const hauptId = dto.hauptverantwortlicherId ?? originalHv?.userId;
+    if (!hauptId) throw new BadRequestException("Hauptverantwortlicher ist erforderlich.");
+    const beteiligte = quelle.mitarbeiter
+      .filter((m) => m.rolle === AufgabeMitarbeiterRolle.BETEILIGT && m.userId !== hauptId)
+      .map((m) => m.userId);
+
+    const plantermin = dto.plantermin
+      ? new Date(dto.plantermin)
+      : (quelle.aktPlantermin ?? quelle.ursprPlantermin);
+    const faelligkeit = dto.faelligkeit ? new Date(dto.faelligkeit) : quelle.faelligkeit;
+
+    const dupliziert = await this.prisma.$transaction(async (tx) => {
+      const erstellt = await tx.aufgabe.create({
+        data: {
+          ihAuftragId: quelle.ihAuftragId,
+          kurztext: quelle.kurztext,
+          beschreibung: quelle.beschreibung,
+          prioritaet: quelle.prioritaet,
+          status: AufgabeStatus.GEPLANT,
+          ursprPlantermin: plantermin,
+          aktPlantermin: plantermin,
+          faelligkeit,
+          schichtId: quelle.schichtId,
+          fachbereichId: quelle.fachbereichId,
+          erstellerId: user.id,
+          mitarbeiter: {
+            create: [
+              { userId: hauptId, rolle: AufgabeMitarbeiterRolle.HAUPTVERANTWORTLICH },
+              ...beteiligte.map((userId) => ({
+                userId,
+                rolle: AufgabeMitarbeiterRolle.BETEILIGT,
+              })),
+            ],
+          },
+        },
+        include: AUFGABE_INCLUDE,
+      });
+      await this.benachrichtigungen.erzeugeInTx(tx, {
+        empfaengerIds: [hauptId, ...beteiligte],
+        ausloeserId: user.id,
+        typ: ArbeitsplanBenachrichtigungTyp.AUFGABE_ZUGEWIESEN,
+        aufgabeId: erstellt.id,
+        titel: `Neue Aufgabe ${erstellt.aufgabenNummer}`,
+        text: `${user.name} hat Ihnen die Aufgabe „${erstellt.kurztext}" zugewiesen.`,
+      });
+      return erstellt;
+    });
+
+    this.benachrichtigungen.benachrichtigePerEmailFireAndForget(
+      `[Arbeitsplan] Neue Aufgabe ${dupliziert.aufgabenNummer}`,
+      `${user.name} hat die Aufgabe „${dupliziert.kurztext}" (Duplikat) angelegt und zugewiesen.`,
+    );
+    return dupliziert;
   }
 
   /** Storniert eine Aufgabe (Grund zwingend). Historie bleibt erhalten (AP-AU-003). */

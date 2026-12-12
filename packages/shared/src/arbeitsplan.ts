@@ -172,3 +172,89 @@ export interface ZeitbuchungTagesuebersicht {
   positionen: ZeitbuchungTagesPosition[];
   summeMinuten: number;
 }
+
+// --- Planung (Phase 3): Übersichten, Duplizieren, Export ---------------------
+
+export interface IhAuftragFilter {
+  q?: string;
+  /** Nur offene bzw. nur abgeschlossene SAP-Aufträge. */
+  offen?: boolean;
+  sapAbgeschlossen?: boolean;
+  /** Nur Aufträge mit E14-Konflikt (abgeschlossen, aber offene Aufgaben). */
+  nurKonflikt?: boolean;
+  fachbereichId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface IhAuftragListItem {
+  id: string;
+  sapAuftragsnummer: string;
+  easyFlowTag: string | null;
+  kurztext: string;
+  sapStatus: string | null;
+  sapAbgeschlossen: boolean;
+  offen: boolean;
+  produktionsbereich: string | null;
+  fachbereichName: string | null;
+  anzahlAufgaben: number;
+  anzahlOffeneAufgaben: number;
+  hatKonflikt: boolean;
+  createdAt: string;
+}
+
+/** Zusätzliche Eingaben beim Duplizieren (D07). SAP-Bezug wird vererbt. */
+export interface DuplizierenAufgabeRequest {
+  faelligkeit?: string | null;
+  plantermin?: string | null;
+  /** Hauptverantwortlichen beim Duplikat neu setzen (sonst wie Original). */
+  hauptverantwortlicherId?: string | null;
+}
+
+export interface RueckmeldungFilter {
+  q?: string;
+  statusEntscheidung?: AufgabeStatus;
+  autorId?: string;
+  ihAuftragId?: string;
+  /** ISO-Datum (inklusive) von/bis, auf createdAt. */
+  von?: string;
+  bis?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface RueckmeldungUebersichtItem {
+  id: string;
+  createdAt: string;
+  aufgabeId: string;
+  aufgabenNummer: string;
+  aufgabeKurztext: string;
+  sapAuftragsnummer: string;
+  statusEntscheidung: AufgabeStatus;
+  text: string;
+  grund: string | null;
+  autorName: string;
+  zielschichtName: string | null;
+  zielMitarbeiterName: string | null;
+}
+
+export interface ZeitbuchungExportItem {
+  id: string;
+  aufgabenNummer: string;
+  aufgabeKurztext: string;
+  sapAuftragsnummer: string;
+  ausfuehrenderName: string;
+  beginn: string;
+  ende: string;
+  dauerMinuten5: number;
+}
+
+export interface ZeitbuchungExportFilter {
+  ihAuftragId?: string;
+  ausfuehrenderId?: string;
+  von?: string;
+  bis?: string;
+}
+
+export type ArbeitsplanExportTyp = "planung" | "rueckmeldungen" | "zeitbuchungen";
+export type ArbeitsplanExportFormat = "xlsx" | "pdf";

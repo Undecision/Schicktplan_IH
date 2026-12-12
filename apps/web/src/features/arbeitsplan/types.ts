@@ -85,3 +85,13 @@ export interface MeineAufgabenResponse {
   offen: AufgabeView[];
   erledigt: AufgabeView[];
 }
+
+/** IH-Auftrag-Detail (Planung) inkl. Aufgaben und aggregierter Zeit. */
+export interface IhAuftragDetail extends IhAuftragView {
+  langtextLokal: string | null;
+  fachbereich: Referenz | null;
+  technischerPlatz: (Referenz & { code: string }) | null;
+  aufgaben: AufgabeView[];
+  hatKonflikt: boolean;
+  gebuchteMinuten: number;
+}
