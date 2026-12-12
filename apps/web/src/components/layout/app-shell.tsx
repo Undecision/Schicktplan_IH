@@ -4,6 +4,7 @@ import { Menu } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { UserMenu } from "./user-menu";
 import { AnweisungPopup } from "@/features/anweisungen/anweisung-popup";
+import { BenachrichtigungenGlocke } from "@/features/arbeitsplan/benachrichtigungen-glocke";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 
@@ -58,6 +59,7 @@ export function AppShell() {
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <BenachrichtigungenGlocke />
             <ThemeToggle />
             <UserMenu />
           </div>

@@ -8,6 +8,7 @@ import {
   type AuthenticatedUser,
   type CreateZeitbuchungRequest,
   type KorrekturZeitbuchungRequest,
+  type ZeitbuchungTagesuebersicht,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { dauerMinutenRoh, intervalleUeberschneidenSich, runde5 } from "./zeit.util";
@@ -93,6 +94,47 @@ export class ZeitbuchungenService {
         },
       });
     });
+  }
+
+  /**
+   * Tagesübersicht der eigenen gültigen Zeitbuchungen (nach Beginn-Datum).
+   * `datum` als YYYY-MM-DD; der Tag wird in lokaler Serverzeit abgegrenzt.
+   */
+  async tagesuebersicht(
+    user: AuthenticatedUser,
+    datum: string,
+  ): Promise<ZeitbuchungTagesuebersicht> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
+      throw new BadRequestException("Datum im Format YYYY-MM-DD erforderlich.");
+    }
+    const tagStart = new Date(`${datum}T00:00:00`);
+    const tagEnde = new Date(`${datum}T00:00:00`);
+    tagEnde.setDate(tagEnde.getDate() + 1);
+
+    const buchungen = await this.prisma.zeitbuchung.findMany({
+      where: {
+        ausfuehrenderId: user.id,
+        gueltig: true,
+        beginn: { gte: tagStart, lt: tagEnde },
+      },
+      orderBy: { beginn: "asc" },
+      include: { aufgabe: { select: { id: true, aufgabenNummer: true, kurztext: true } } },
+    });
+
+    const positionen = buchungen.map((b) => ({
+      id: b.id,
+      aufgabeId: b.aufgabeId,
+      aufgabenNummer: b.aufgabe.aufgabenNummer,
+      kurztext: b.aufgabe.kurztext,
+      beginn: b.beginn.toISOString(),
+      ende: b.ende.toISOString(),
+      dauerMinuten5: b.dauerMinuten5,
+    }));
+    return {
+      datum,
+      positionen,
+      summeMinuten: positionen.reduce((s, p) => s + p.dauerMinuten5, 0),
+    };
   }
 
   /** Summe der gültigen, gerundeten Dauer je Aufgabe (D09). */

@@ -46,6 +46,25 @@ Zeitbuchung), RBAC-Berechtigungen und die verbindlichen Integritätstests.
 - **RBAC (E6)**: neue Rolle „Arbeitsvorbereitung" + `arbeitsplan:*`-Berechtigungen;
   Administrator erhält automatisch alle (Seed/`syncBerechtigungen`).
 
+## Modul „Arbeitsplan" – Phase 2 (Meine Aufgaben)
+
+Aufgabenliste/-detail, Rückmeldung (D02/D03), Zeitbuchung (D09),
+Tagesübersicht und In-App-Benachrichtigungen (D01).
+
+- **Benachrichtigungen (D01)** + **Tagesübersicht**: automatisierte
+  Integrationstests gegen eine echte DB:
+  `apps/api/test/arbeitsplan-phase2.e2e-spec.ts` (Zuweisung benachrichtigt die
+  zugeordneten Mitarbeiter, nicht den Ersteller; Übergabe benachrichtigt den
+  neuen Hauptverantwortlichen; Gelesen-Markierung; Tagessumme). Ausführen wie
+  die Integritätstests (`… jest --config ./test/jest-e2e.json arbeitsplan`).
+- **Statuslogik (D02/D03)** – Pflichtfelder je Statusentscheidung
+  (GESCHOBEN: Plantermin+Schicht; AN_FOLGESCHICHT: Schicht+Mitarbeiter +
+  Übergabe der Hauptverantwortung; NICHT_MOEGLICH: Begründung). Eine Rückmeldung
+  erzeugt nie automatisch eine Zeitbuchung (AT-35).
+- **Frontend** – „Meine Aufgaben" (gruppiert Überfällig/Heute/Kommend/Erledigt),
+  Aufgabendetail mit Rückmelde- und Zeitbuchungsdialog, Tagesübersicht und
+  Benachrichtigungs-Glocke im Kopfbereich.
+
 Die vollständige Tabelle AT-37–65 (Entscheidungsprotokoll) wird mit den jeweiligen
 Phasen ergänzt (U11).
 

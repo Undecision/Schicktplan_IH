@@ -130,3 +130,45 @@ export interface KorrekturZeitbuchungRequest {
   ende: string;
   grund: string;
 }
+
+// --- In-App-Benachrichtigungen (D01) ---------------------------------------
+
+/** Auslöser einer In-App-Benachrichtigung (D01). */
+export enum ArbeitsplanBenachrichtigungTyp {
+  AUFGABE_ZUGEWIESEN = "AUFGABE_ZUGEWIESEN",
+  AUFGABE_UEBERGABE = "AUFGABE_UEBERGABE",
+  AUFGABE_WIEDEREROEFFNET = "AUFGABE_WIEDEREROEFFNET",
+}
+
+export interface ArbeitsplanBenachrichtigung {
+  id: string;
+  typ: ArbeitsplanBenachrichtigungTyp;
+  aufgabeId: string | null;
+  titel: string;
+  text: string;
+  gelesenAm: string | null;
+  createdAt: string;
+}
+
+export interface BenachrichtigungenResponse {
+  eintraege: ArbeitsplanBenachrichtigung[];
+  ungelesen: number;
+}
+
+// --- Zeitbuchungs-Tagesübersicht -------------------------------------------
+
+export interface ZeitbuchungTagesPosition {
+  id: string;
+  aufgabeId: string;
+  aufgabenNummer: string;
+  kurztext: string;
+  beginn: string;
+  ende: string;
+  dauerMinuten5: number;
+}
+
+export interface ZeitbuchungTagesuebersicht {
+  datum: string;
+  positionen: ZeitbuchungTagesPosition[];
+  summeMinuten: number;
+}

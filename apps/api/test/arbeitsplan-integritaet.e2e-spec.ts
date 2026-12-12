@@ -8,6 +8,8 @@ import { IhAuftraegeService } from "../src/arbeitsplan/ih-auftraege.service";
 import { AufgabenService } from "../src/arbeitsplan/aufgaben.service";
 import { RueckmeldungenService } from "../src/arbeitsplan/rueckmeldungen.service";
 import { ZeitbuchungenService } from "../src/arbeitsplan/zeitbuchungen.service";
+import { BenachrichtigungenService } from "../src/arbeitsplan/benachrichtigungen.service";
+import type { NotificationsService } from "../src/notifications/notifications.service";
 
 /**
  * Integritätstests der vier getrennten Kernobjekte (AT-31–36, Lastenheft Kap. 12
@@ -16,9 +18,12 @@ import { ZeitbuchungenService } from "../src/arbeitsplan/zeitbuchungen.service";
  */
 describe("Arbeitsplan – Integrität der Kernobjekte (AT-31–36, e2e)", () => {
   const prisma = new PrismaService();
+  // E-Mail-Versand im Test entkoppeln (No-Op), DB-Benachrichtigungen bleiben real.
+  const notificationsStub = { dispatch: async () => undefined } as unknown as NotificationsService;
+  const benachrichtigungen = new BenachrichtigungenService(prisma, notificationsStub);
   const ih = new IhAuftraegeService(prisma);
-  const aufgaben = new AufgabenService(prisma);
-  const rueck = new RueckmeldungenService(prisma);
+  const aufgaben = new AufgabenService(prisma, benachrichtigungen);
+  const rueck = new RueckmeldungenService(prisma, benachrichtigungen);
   const zeit = new ZeitbuchungenService(prisma);
 
   const RUN = Date.now();

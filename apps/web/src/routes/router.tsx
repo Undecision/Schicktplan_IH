@@ -9,6 +9,9 @@ import { UebergabeDetailPage } from "@/pages/uebergabe-detail-page";
 import { BerichtePage } from "@/pages/berichte-page";
 import { BerichtDetailPage } from "@/pages/bericht-detail-page";
 import { AdminPage } from "@/pages/admin-page";
+import { MeineAufgabenPage } from "@/features/arbeitsplan/meine-aufgaben-page";
+import { AufgabeDetailPage } from "@/features/arbeitsplan/aufgabe-detail-page";
+import { TagesuebersichtPage } from "@/features/arbeitsplan/tagesuebersicht-page";
 import { LoginPage } from "@/features/auth/login-page";
 import { ProfilePage } from "@/features/auth/profile-page";
 import { RequireAuth, RequirePermissionRoute } from "@/features/auth/protected-route";
@@ -87,6 +90,33 @@ export const router = createBrowserRouter([
           </RequirePermissionRoute>
         ),
         handle: { title: "Schichtbericht", subtitle: "Detailansicht" },
+      },
+      {
+        path: "arbeitsplan/meine-aufgaben",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:aufgaben:read:eigene">
+            <MeineAufgabenPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Meine Aufgaben", subtitle: "Zugewiesene Arbeitsplan-Aufgaben" },
+      },
+      {
+        path: "arbeitsplan/aufgaben/:id",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:aufgaben:read:eigene">
+            <AufgabeDetailPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Aufgabe", subtitle: "Detailansicht mit Rückmeldung & Zeitbuchung" },
+      },
+      {
+        path: "arbeitsplan/tagesuebersicht",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:aufgaben:read:eigene">
+            <TagesuebersichtPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Tagesübersicht", subtitle: "Gebuchte Zeiten des Tages" },
       },
       {
         path: "admin",

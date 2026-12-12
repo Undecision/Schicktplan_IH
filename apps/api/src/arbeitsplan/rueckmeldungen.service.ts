@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
+  ArbeitsplanBenachrichtigungTyp,
   AufgabeMitarbeiterRolle,
   AufgabeStatus,
   istOffenerStatus,
@@ -8,6 +9,7 @@ import {
   type CreateRueckmeldungRequest,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { BenachrichtigungenService } from "./benachrichtigungen.service";
 
 /**
  * Rückmeldungen (Modul „Arbeitsplan", Kernobjekt 3). Jede Rückmeldung ist ein
@@ -17,7 +19,10 @@ import { PrismaService } from "../prisma/prisma.service";
  */
 @Injectable()
 export class RueckmeldungenService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly benachrichtigungen: BenachrichtigungenService,
+  ) {}
 
   async create(user: AuthenticatedUser, aufgabeId: string, dto: CreateRueckmeldungRequest) {
     const aufgabe = await this.prisma.aufgabe.findFirst({
@@ -47,7 +52,7 @@ export class RueckmeldungenService {
           grund: dto.grund ?? null,
         },
       });
-      await this.wendeStatusAn(tx, aufgabeId, dto);
+      await this.wendeStatusAn(tx, user, aufgabe, dto);
       return rueckmeldung;
     });
   }
@@ -81,7 +86,8 @@ export class RueckmeldungenService {
    */
   private async wendeStatusAn(
     tx: Prisma.TransactionClient,
-    aufgabeId: string,
+    user: AuthenticatedUser,
+    aufgabe: { id: string; aufgabenNummer: string; kurztext: string },
     dto: CreateRueckmeldungRequest,
   ) {
     const daten: Prisma.AufgabeUpdateInput = { status: dto.statusEntscheidung };
@@ -96,13 +102,22 @@ export class RueckmeldungenService {
         break;
       case AufgabeStatus.AN_FOLGESCHICHT:
         if (dto.zielschichtId) daten.schicht = { connect: { id: dto.zielschichtId } };
-        await this.uebergebeHauptverantwortung(tx, aufgabeId, dto.zielMitarbeiterId!);
+        await this.uebergebeHauptverantwortung(tx, aufgabe.id, dto.zielMitarbeiterId!);
+        // D01/D03: der neue Hauptverantwortliche wird über die Übergabe informiert.
+        await this.benachrichtigungen.erzeugeInTx(tx, {
+          empfaengerIds: [dto.zielMitarbeiterId!],
+          ausloeserId: user.id,
+          typ: ArbeitsplanBenachrichtigungTyp.AUFGABE_UEBERGABE,
+          aufgabeId: aufgabe.id,
+          titel: `Aufgabe ${aufgabe.aufgabenNummer} an Sie übergeben`,
+          text: `${user.name} hat Ihnen die Aufgabe „${aufgabe.kurztext}" übergeben.`,
+        });
         break;
       default:
         break;
     }
 
-    await tx.aufgabe.update({ where: { id: aufgabeId }, data: daten });
+    await tx.aufgabe.update({ where: { id: aufgabe.id }, data: daten });
   }
 
   /** Setzt den bisherigen Hauptverantwortlichen inaktiv und bestimmt einen neuen. */

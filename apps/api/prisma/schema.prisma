@@ -70,6 +70,9 @@ model User {
   zielRueckmeldungen      Rueckmeldung[]       @relation("RueckmeldungZielMitarbeiter")
   zeitbuchungen           Zeitbuchung[]        @relation("ZeitbuchungAusfuehrender")
 
+  // Modul „Arbeitsplan" (Phase 2)
+  arbeitsplanBenachrichtigungen ArbeitsplanBenachrichtigung[] @relation("BenachrichtigungEmpfaenger")
+
   @@map("users")
 }
 
@@ -616,9 +619,10 @@ model Aufgabe {
   fachbereich Fachbereich        @relation(fields: [fachbereichId], references: [id])
   ersteller   User               @relation("AufgabeErsteller", fields: [erstellerId], references: [id])
 
-  mitarbeiter    AufgabeMitarbeiter[]
-  rueckmeldungen Rueckmeldung[]
-  zeitbuchungen  Zeitbuchung[]
+  mitarbeiter      AufgabeMitarbeiter[]
+  rueckmeldungen   Rueckmeldung[]
+  zeitbuchungen    Zeitbuchung[]
+  benachrichtigungen ArbeitsplanBenachrichtigung[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -710,6 +714,37 @@ model Zeitbuchung {
   @@index([beginn])
   @@index([gueltig])
   @@map("zeitbuchungen")
+}
+
+/// Auslöser einer In-App-Benachrichtigung (D01). Dient zugleich der Auswahl von
+/// Symbol/Verlinkung im Frontend.
+enum ArbeitsplanBenachrichtigungTyp {
+  AUFGABE_ZUGEWIESEN
+  AUFGABE_UEBERGABE
+  AUFGABE_WIEDEREROEFFNET
+}
+
+/// In-App-Benachrichtigung je Empfänger (D01). Pro Ereignis entsteht ein Satz je
+/// betroffenem Mitarbeiter; gelesen/ungelesen wird über `gelesenAm` abgebildet.
+/// Der optionale E-Mail-Kanal ist davon unabhängig (fire-and-forget).
+model ArbeitsplanBenachrichtigung {
+  id          String                         @id @default(uuid()) @db.Uuid
+  empfaengerId String                        @db.Uuid
+  typ         ArbeitsplanBenachrichtigungTyp
+  /// Verlinkte Aufgabe (SetNull, damit gelöschte Aufgaben die Historie nicht kippen).
+  aufgabeId   String?                        @db.Uuid
+  titel       String
+  text        String
+  gelesenAm   DateTime?
+
+  empfaenger User     @relation("BenachrichtigungEmpfaenger", fields: [empfaengerId], references: [id], onDelete: Cascade)
+  aufgabe    Aufgabe? @relation(fields: [aufgabeId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([empfaengerId, gelesenAm])
+  @@index([createdAt])
+  @@map("arbeitsplan_benachrichtigungen")
 }
 
 /// Globale App-Einstellungen als Key-Value (P: konfigurierbare UI). Aktuell

@@ -7,17 +7,31 @@ import { AufgabenService } from "./aufgaben.service";
 import { RueckmeldungenService } from "./rueckmeldungen.service";
 import { ZeitbuchungenController } from "./zeitbuchungen.controller";
 import { ZeitbuchungenService } from "./zeitbuchungen.service";
+import { BenachrichtigungenController } from "./benachrichtigungen.controller";
+import { BenachrichtigungenService } from "./benachrichtigungen.service";
 
 /**
- * Modul „Arbeitsplan" – Phase 1 (Fundament): die vier Kernobjekte
- * IH-Auftrag, Aufgabe, Rückmeldung, Zeitbuchung mit ihrer Integritätslogik.
- * Weitere Submodule (Import, Wochenplan, Wartungsübergabe, Export,
- * Benachrichtigungen) folgen in den Phasen 2–5.
+ * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
+ * die vier Kernobjekte IH-Auftrag, Aufgabe, Rückmeldung, Zeitbuchung mit
+ * ihrer Integritätslogik sowie In-App-Benachrichtigungen (D01) und die
+ * Zeitbuchungs-Tagesübersicht. Weitere Submodule (Import, Wochenplan,
+ * Wartungsübergabe, Export) folgen in den Phasen 3–5.
  */
 @Module({
   imports: [AuthModule],
-  controllers: [IhAuftraegeController, AufgabenController, ZeitbuchungenController],
-  providers: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
+  controllers: [
+    IhAuftraegeController,
+    AufgabenController,
+    ZeitbuchungenController,
+    BenachrichtigungenController,
+  ],
+  providers: [
+    IhAuftraegeService,
+    AufgabenService,
+    RueckmeldungenService,
+    ZeitbuchungenService,
+    BenachrichtigungenService,
+  ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })
 export class ArbeitsplanModule {}

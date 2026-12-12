@@ -62,8 +62,12 @@ export class AufgabenController {
   @Audited("Aufgabe")
   @RequirePermissions("arbeitsplan:aufgaben:wiedereroeffnen")
   @Post(":id/wiedereroeffnen")
-  wiedereroeffnen(@Param("id") id: string, @Body() dto: WiedereroeffnenAufgabeDto) {
-    return this.service.wiedereroeffnen(id, dto);
+  wiedereroeffnen(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: WiedereroeffnenAufgabeDto,
+  ) {
+    return this.service.wiedereroeffnen(user, id, dto);
   }
 
   @Audited("Aufgabe")

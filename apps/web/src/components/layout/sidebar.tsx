@@ -9,6 +9,8 @@ import {
   Info,
   AlertTriangle,
   Wrench,
+  ListChecks,
+  CalendarClock,
 } from "lucide-react";
 import type { PermissionKey } from "@schichtbuch/shared";
 import { cn } from "@/lib/utils";
@@ -33,6 +35,18 @@ const navItems: NavItem[] = [
     label: "Anweisungen",
     icon: ClipboardCheck,
     anyPermissions: ["anweisungen:read", "anweisungen:manage"],
+  },
+  {
+    to: "/arbeitsplan/meine-aufgaben",
+    label: "Meine Aufgaben",
+    icon: ListChecks,
+    permission: "arbeitsplan:aufgaben:read:eigene",
+  },
+  {
+    to: "/arbeitsplan/tagesuebersicht",
+    label: "Tagesübersicht",
+    icon: CalendarClock,
+    permission: "arbeitsplan:aufgaben:read:eigene",
   },
   { to: "/uebergabe", label: "Übergabe", icon: ArrowLeftRight },
   { to: "/berichte", label: "Berichte", icon: BarChart3 },

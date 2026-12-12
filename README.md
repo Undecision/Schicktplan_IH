@@ -111,3 +111,7 @@ Grundlage: `docs/pflichtenheft-arbeitsplan.md` (V0.2).
   (ein Hauptverantwortlicher + Beteiligte), 5-Minuten-Zeitrundung; neue
   RBAC-Berechtigungen und Rolle „Arbeitsvorbereitung"; automatisierte
   Integritätstests AT-31–36
+- **Phase 2 (Meine Aufgaben)** – Aufgabenliste/-detail, Rückmeldung mit
+  Statuslogik (D02/D03), Zeitbuchung mit 5-Minuten-Rundung und Tagesübersicht,
+  In-App-Benachrichtigungen bei Zuweisung und Übergabe (D01); Frontend
+  „Meine Aufgaben" inkl. Benachrichtigungs-Glocke

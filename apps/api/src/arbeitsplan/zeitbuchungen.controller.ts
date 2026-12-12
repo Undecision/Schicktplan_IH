@@ -31,6 +31,12 @@ export class ZeitbuchungenController {
   }
 
   @RequirePermissions("arbeitsplan:aufgaben:read:eigene")
+  @Get("tag")
+  tag(@CurrentUser() user: AuthenticatedUser, @Query("datum") datum: string) {
+    return this.service.tagesuebersicht(user, datum);
+  }
+
+  @RequirePermissions("arbeitsplan:aufgaben:read:eigene")
   @Get("summe")
   summe(@Query("aufgabeId") aufgabeId?: string, @Query("ihAuftragId") ihAuftragId?: string) {
     if (ihAuftragId)

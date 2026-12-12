@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  ArbeitsplanBenachrichtigungTyp,
   AufgabeMitarbeiterRolle,
   AufgabeStatus,
   istOffenerStatus,
@@ -12,6 +13,7 @@ import {
   type CreateAufgabeRequest,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { BenachrichtigungenService } from "./benachrichtigungen.service";
 
 const AUFGABE_INCLUDE = {
   ihAuftrag: true,
@@ -29,7 +31,10 @@ const AUFGABE_INCLUDE = {
  */
 @Injectable()
 export class AufgabenService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly benachrichtigungen: BenachrichtigungenService,
+  ) {}
 
   /** Aufgaben des angemeldeten Mitarbeiters (Haupt- oder Beteiligtenrolle, aktiv). */
   async findMeine(user: AuthenticatedUser) {
@@ -74,34 +79,53 @@ export class AufgabenService {
 
     const beteiligte = (dto.beteiligteIds ?? []).filter((id) => id !== dto.hauptverantwortlicherId);
 
-    return this.prisma.aufgabe.create({
-      data: {
-        ihAuftragId: dto.ihAuftragId,
-        kurztext: dto.kurztext,
-        beschreibung: dto.beschreibung,
-        prioritaet: dto.prioritaet,
-        status: AufgabeStatus.GEPLANT,
-        ursprPlantermin: dto.plantermin ? new Date(dto.plantermin) : null,
-        aktPlantermin: dto.plantermin ? new Date(dto.plantermin) : null,
-        faelligkeit: new Date(dto.faelligkeit),
-        schichtId: dto.schichtId ?? null,
-        fachbereichId: dto.fachbereichId,
-        erstellerId: user.id,
-        mitarbeiter: {
-          create: [
-            {
-              userId: dto.hauptverantwortlicherId,
-              rolle: AufgabeMitarbeiterRolle.HAUPTVERANTWORTLICH,
-            },
-            ...beteiligte.map((userId) => ({
-              userId,
-              rolle: AufgabeMitarbeiterRolle.BETEILIGT,
-            })),
-          ],
+    const aufgabe = await this.prisma.$transaction(async (tx) => {
+      const erstellt = await tx.aufgabe.create({
+        data: {
+          ihAuftragId: dto.ihAuftragId,
+          kurztext: dto.kurztext,
+          beschreibung: dto.beschreibung,
+          prioritaet: dto.prioritaet,
+          status: AufgabeStatus.GEPLANT,
+          ursprPlantermin: dto.plantermin ? new Date(dto.plantermin) : null,
+          aktPlantermin: dto.plantermin ? new Date(dto.plantermin) : null,
+          faelligkeit: new Date(dto.faelligkeit),
+          schichtId: dto.schichtId ?? null,
+          fachbereichId: dto.fachbereichId,
+          erstellerId: user.id,
+          mitarbeiter: {
+            create: [
+              {
+                userId: dto.hauptverantwortlicherId,
+                rolle: AufgabeMitarbeiterRolle.HAUPTVERANTWORTLICH,
+              },
+              ...beteiligte.map((userId) => ({
+                userId,
+                rolle: AufgabeMitarbeiterRolle.BETEILIGT,
+              })),
+            ],
+          },
         },
-      },
-      include: AUFGABE_INCLUDE,
+        include: AUFGABE_INCLUDE,
+      });
+
+      // D01: In-App-Benachrichtigung an alle zugeordneten Mitarbeiter (außer Ersteller).
+      await this.benachrichtigungen.erzeugeInTx(tx, {
+        empfaengerIds: [dto.hauptverantwortlicherId, ...beteiligte],
+        ausloeserId: user.id,
+        typ: ArbeitsplanBenachrichtigungTyp.AUFGABE_ZUGEWIESEN,
+        aufgabeId: erstellt.id,
+        titel: `Neue Aufgabe ${erstellt.aufgabenNummer}`,
+        text: `${user.name} hat Ihnen die Aufgabe „${erstellt.kurztext}" zugewiesen.`,
+      });
+      return erstellt;
     });
+
+    this.benachrichtigungen.benachrichtigePerEmailFireAndForget(
+      `[Arbeitsplan] Neue Aufgabe ${aufgabe.aufgabenNummer}`,
+      `${user.name} hat die Aufgabe „${aufgabe.kurztext}" angelegt und zugewiesen.`,
+    );
+    return aufgabe;
   }
 
   /** Storniert eine Aufgabe (Grund zwingend). Historie bleibt erhalten (AP-AU-003). */
@@ -123,6 +147,7 @@ export class AufgabenService {
    * und Anhänge bleiben erhalten.
    */
   async wiedereroeffnen(
+    user: AuthenticatedUser,
     id: string,
     dto: { grund: string; plantermin?: string | null; schichtId?: string | null },
   ) {
@@ -130,16 +155,31 @@ export class AufgabenService {
     if (aufgabe.status !== AufgabeStatus.ERLEDIGT) {
       throw new BadRequestException("Nur erledigte Aufgaben können wiedereröffnet werden.");
     }
-    return this.prisma.aufgabe.update({
-      where: { id },
-      data: {
-        status: AufgabeStatus.GEPLANT,
-        tatsAbschluss: null,
-        wiedereroeffnetGrund: dto.grund,
-        aktPlantermin: dto.plantermin ? new Date(dto.plantermin) : aufgabe.aktPlantermin,
-        schichtId: dto.schichtId ?? aufgabe.schichtId,
-      },
-      include: AUFGABE_INCLUDE,
+    const aktiveMitarbeiter = aufgabe.mitarbeiter
+      .filter((m) => m.gueltigBis === null)
+      .map((m) => m.userId);
+
+    return this.prisma.$transaction(async (tx) => {
+      const aktualisiert = await tx.aufgabe.update({
+        where: { id },
+        data: {
+          status: AufgabeStatus.GEPLANT,
+          tatsAbschluss: null,
+          wiedereroeffnetGrund: dto.grund,
+          aktPlantermin: dto.plantermin ? new Date(dto.plantermin) : aufgabe.aktPlantermin,
+          schichtId: dto.schichtId ?? aufgabe.schichtId,
+        },
+        include: AUFGABE_INCLUDE,
+      });
+      await this.benachrichtigungen.erzeugeInTx(tx, {
+        empfaengerIds: aktiveMitarbeiter,
+        ausloeserId: user.id,
+        typ: ArbeitsplanBenachrichtigungTyp.AUFGABE_WIEDEREROEFFNET,
+        aufgabeId: id,
+        titel: `Aufgabe ${aktualisiert.aufgabenNummer} wiedereröffnet`,
+        text: `${user.name} hat die Aufgabe „${aktualisiert.kurztext}" wiedereröffnet.`,
+      });
+      return aktualisiert;
     });
   }
 
