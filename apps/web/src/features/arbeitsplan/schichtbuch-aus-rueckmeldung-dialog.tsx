@@ -37,6 +37,8 @@ type FormWerte = {
   technischerPlatzId: string;
   prioritaet: Prioritaet;
   stoerung: string;
+  ursache: string;
+  korrekturmassnahme: string;
 };
 
 /**
@@ -72,7 +74,9 @@ export function SchichtbuchAusRueckmeldungDialog({
       fachbereichId: aufgabe.fachbereichId ?? "",
       technischerPlatzId: "",
       prioritaet: aufgabe.prioritaet,
-      stoerung: `${aufgabe.kurztext}\n\n${rueckmeldung.text}`,
+      stoerung: aufgabe.ihAuftrag.efStoerung ?? aufgabe.kurztext,
+      ursache: aufgabe.ihAuftrag.efUrsache ?? "",
+      korrekturmassnahme: aufgabe.ihAuftrag.efKorrektur ?? rueckmeldung.text,
     });
   }, [rueckmeldung, aufgabe, reset]);
 
@@ -99,6 +103,8 @@ export function SchichtbuchAusRueckmeldungDialog({
         prioritaet: werte.prioritaet,
         status: EintragStatus.OFFEN,
         stoerung: werte.stoerung,
+        ursache: werte.ursache,
+        korrekturmassnahme: werte.korrekturmassnahme,
         sapIhAuftrag: aufgabe.ihAuftrag.sapAuftragsnummer,
         easyFlowTag: aufgabe.ihAuftrag.easyFlowTag,
       },
@@ -127,11 +133,35 @@ export function SchichtbuchAusRueckmeldungDialog({
             <Label htmlFor="sb-text">Störungsbeschreibung</Label>
             <Textarea
               id="sb-text"
-              rows={4}
+              rows={3}
               {...register("stoerung", { required: "Beschreibung ist erforderlich." })}
             />
             {errors.stoerung && (
               <p className="text-sm text-destructive">{errors.stoerung.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="sb-ursache">Ursache</Label>
+            <Textarea
+              id="sb-ursache"
+              rows={2}
+              {...register("ursache", { required: "Ursache ist erforderlich." })}
+            />
+            {errors.ursache && <p className="text-sm text-destructive">{errors.ursache.message}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="sb-korrektur">Korrekturmaßnahme</Label>
+            <Textarea
+              id="sb-korrektur"
+              rows={2}
+              {...register("korrekturmassnahme", {
+                required: "Korrekturmaßnahme ist erforderlich.",
+              })}
+            />
+            {errors.korrekturmassnahme && (
+              <p className="text-sm text-destructive">{errors.korrekturmassnahme.message}</p>
             )}
           </div>
 
