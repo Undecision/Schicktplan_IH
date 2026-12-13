@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  Filter as FilterIcon,
   Plus,
   Search,
   SlidersHorizontal,
@@ -28,7 +29,7 @@ import { useFachbereiche, useGewerke, useIhAuftraege } from "./planung-queries";
 import { IhAuftragFormDialog } from "./ih-auftrag-form-dialog";
 import { SapImportDialog } from "./sap-import-dialog";
 import { ArbeitsplatzZuordnungDialog } from "./arbeitsplatz-zuordnung-dialog";
-import { MehrfachFilter, SortKopf, StatusFilter } from "./auftrag-tabellen-kopf";
+import { MehrfachFilter, MobilSortierung, SortKopf, StatusFilter } from "./auftrag-tabellen-kopf";
 import { formatDatum } from "./format";
 
 /** Verzögert einen Wert (für Tipp-Filter), damit nicht jede Taste eine Abfrage auslöst. */
@@ -42,6 +43,9 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export function AuftragsuebersichtPage() {
+  const navigate = useNavigate();
+  const oeffne = (id: string) => navigate(`/arbeitsplan/planung/${id}`);
+
   const [suchInput, setSuchInput] = useState("");
   const suche = useDebounced(suchInput, 300);
 
@@ -69,6 +73,7 @@ export function AuftragsuebersichtPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [zuordnungOpen, setZuordnungOpen] = useState(false);
+  const [mobilFilterOffen, setMobilFilterOffen] = useState(false);
 
   const { data: fachbereiche } = useFachbereiche();
   const { data: gewerke } = useGewerke();
@@ -78,17 +83,16 @@ export function AuftragsuebersichtPage() {
     setSortDir(dir);
   };
 
-  const filterAktiv =
-    !!suche ||
-    !!sapFilter ||
-    !!platzFilter ||
-    !!kurzFilter ||
-    fachbereichIds.length > 0 ||
-    ohneFachbereich ||
-    gewerkIds.length > 0 ||
-    ohneGewerk ||
-    !!sapStatus ||
-    nurKonflikt;
+  // Anzahl aktiver Spaltenfilter (ohne Suche/Konflikt, die separat stehen).
+  const aktiveSpaltenFilter =
+    (sapFilter ? 1 : 0) +
+    (platzFilter ? 1 : 0) +
+    (kurzFilter ? 1 : 0) +
+    (fachbereichIds.length || ohneFachbereich ? 1 : 0) +
+    (gewerkIds.length || ohneGewerk ? 1 : 0) +
+    (sapStatus ? 1 : 0);
+
+  const filterAktiv = !!suche || nurKonflikt || aktiveSpaltenFilter > 0;
 
   const alleFilterZuruecksetzen = () => {
     setSuchInput("");
@@ -157,17 +161,36 @@ export function AuftragsuebersichtPage() {
 
   const maxPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
+  const fachbereichFilter = (
+    <MehrfachFilter
+      optionen={fachbereiche ?? []}
+      auswahl={fachbereichIds}
+      onAuswahl={setFachbereichIds}
+      ohne={ohneFachbereich}
+      onOhne={setOhneFachbereich}
+    />
+  );
+  const gewerkFilter = (
+    <MehrfachFilter
+      optionen={gewerke ?? []}
+      auswahl={gewerkIds}
+      onAuswahl={setGewerkIds}
+      ohne={ohneGewerk}
+      onOhne={setOhneGewerk}
+    />
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               value={suchInput}
               onChange={(e) => setSuchInput(e.target.value)}
               placeholder="SAP-Nr., Kurztext, TAG…"
-              className="w-64 pl-8"
+              className="w-full min-w-56 pl-8 sm:w-64"
             />
           </div>
           <label className="flex items-center gap-2 text-sm">
@@ -180,7 +203,7 @@ export function AuftragsuebersichtPage() {
             </Button>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <RequirePermission permission="arbeitsplan:import:sap">
             <Button variant="outline" onClick={() => setZuordnungOpen(true)}>
               <SlidersHorizontal className="mr-2 h-4 w-4" /> Arbeitsplatz-Zuordnung
@@ -199,12 +222,60 @@ export function AuftragsuebersichtPage() {
         </div>
       </div>
 
+      {/* Mobile Filter-/Sortierleiste */}
+      <div className="flex items-center gap-2 md:hidden">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setMobilFilterOffen((o) => !o)}
+          className={aktiveSpaltenFilter > 0 ? "border-primary text-primary" : undefined}
+        >
+          <FilterIcon className="mr-1 h-4 w-4" />
+          Filter{aktiveSpaltenFilter > 0 ? ` (${aktiveSpaltenFilter})` : ""}
+        </Button>
+        <MobilSortierung sortBy={sortBy} sortDir={sortDir} onSort={sortSetzen} />
+      </div>
+      {mobilFilterOffen && (
+        <div className="space-y-3 rounded-lg border border-border bg-card p-3 md:hidden">
+          <Input
+            value={sapInput}
+            onChange={(e) => setSapInput(e.target.value)}
+            placeholder="SAP-Auftrag…"
+          />
+          <Input
+            value={platzInput}
+            onChange={(e) => setPlatzInput(e.target.value)}
+            placeholder="Techn. Platz…"
+          />
+          <Input
+            value={kurzInput}
+            onChange={(e) => setKurzInput(e.target.value)}
+            placeholder="Kurztext / TAG…"
+          />
+          <div className="grid grid-cols-1 gap-2">
+            <div>
+              <p className="mb-1 text-xs text-muted-foreground">Fachbereich</p>
+              {fachbereichFilter}
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-muted-foreground">Gewerk</p>
+              {gewerkFilter}
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-muted-foreground">SAP-Status</p>
+              <StatusFilter value={sapStatus} onChange={setSapStatus} />
+            </div>
+          </div>
+        </div>
+      )}
+
       {isLoading && <p className="text-muted-foreground">Lädt…</p>}
       {isError && <p className="text-destructive">Die Aufträge konnten nicht geladen werden.</p>}
 
       {data && (
         <>
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          {/* Desktop: Tabelle */}
+          <div className="hidden overflow-x-auto rounded-lg border border-border bg-card md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -292,24 +363,8 @@ export function AuftragsuebersichtPage() {
                       className="h-8"
                     />
                   </TableHead>
-                  <TableHead className="py-1.5">
-                    <MehrfachFilter
-                      optionen={fachbereiche ?? []}
-                      auswahl={fachbereichIds}
-                      onAuswahl={setFachbereichIds}
-                      ohne={ohneFachbereich}
-                      onOhne={setOhneFachbereich}
-                    />
-                  </TableHead>
-                  <TableHead className="py-1.5">
-                    <MehrfachFilter
-                      optionen={gewerke ?? []}
-                      auswahl={gewerkIds}
-                      onAuswahl={setGewerkIds}
-                      ohne={ohneGewerk}
-                      onOhne={setOhneGewerk}
-                    />
-                  </TableHead>
+                  <TableHead className="py-1.5">{fachbereichFilter}</TableHead>
+                  <TableHead className="py-1.5">{gewerkFilter}</TableHead>
                   <TableHead className="py-1.5" />
                   <TableHead className="py-1.5" />
                   <TableHead className="py-1.5">
@@ -327,12 +382,20 @@ export function AuftragsuebersichtPage() {
                   </TableRow>
                 )}
                 {data.items.map((a) => (
-                  <TableRow key={a.id} className="cursor-pointer">
+                  <TableRow
+                    key={a.id}
+                    className="cursor-pointer"
+                    onClick={() => oeffne(a.id)}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        oeffne(a.id);
+                      }
+                    }}
+                  >
                     <TableCell>
-                      <Link
-                        to={`/arbeitsplan/planung/${a.id}`}
-                        className="flex items-center gap-2 font-medium hover:underline"
-                      >
+                      <span className="flex items-center gap-2 font-medium">
                         {a.sapAuftragsnummer}
                         {a.hatKonflikt && (
                           <AlertTriangle
@@ -340,7 +403,7 @@ export function AuftragsuebersichtPage() {
                             aria-label="Konflikt"
                           />
                         )}
-                      </Link>
+                      </span>
                     </TableCell>
                     <TableCell
                       className="whitespace-nowrap"
@@ -374,6 +437,48 @@ export function AuftragsuebersichtPage() {
                 ))}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile: Karten */}
+          <div className="space-y-2 md:hidden">
+            {data.items.length === 0 && (
+              <p className="py-8 text-center text-muted-foreground">Keine Aufträge gefunden.</p>
+            )}
+            {data.items.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => oeffne(a.id)}
+                className="w-full rounded-lg border border-border bg-card p-3 text-left active:bg-accent"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="flex items-center gap-2 font-medium">
+                    {a.sapAuftragsnummer}
+                    {a.hatKonflikt && (
+                      <AlertTriangle className="h-4 w-4 text-destructive" aria-label="Konflikt" />
+                    )}
+                  </span>
+                  {a.sapAbgeschlossen ? (
+                    <Badge variant="secondary">abgeschlossen</Badge>
+                  ) : (
+                    <Badge variant="outline">offen</Badge>
+                  )}
+                </div>
+                <p className="mt-1 text-sm">{a.kurztext}</p>
+                {a.easyFlowTag && (
+                  <p className="text-xs text-muted-foreground">EasyFlow-TAG {a.easyFlowTag}</p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span>Techn. Platz: {a.technischerPlatzCode ?? "–"}</span>
+                  <span>Fachbereich: {a.fachbereichName ?? "–"}</span>
+                  <span>Gewerk: {a.gewerkName ?? "–"}</span>
+                  <span>
+                    Aufgaben: {a.anzahlAufgaben} ({a.anzahlOffeneAufgaben} offen)
+                  </span>
+                  <span>Angelegt: {formatDatum(a.sapErstellungsdatum ?? a.createdAt)}</span>
+                </div>
+              </button>
+            ))}
           </div>
 
           <div className="flex items-center justify-between text-sm text-muted-foreground">

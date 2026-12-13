@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, ChevronsUpDown, Filter } from "lucide-react";
+import { Fragment } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronsUpDown, Filter } from "lucide-react";
 import type { IhAuftragSortFeld } from "@schichtbuch/shared";
 import {
   DropdownMenu,
@@ -163,6 +164,63 @@ export function StatusFilter({
           <DropdownMenuRadioItem value="alle">Alle</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="offen">offen</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="abgeschlossen">abgeschlossen</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Sortierfelder mit Labels (für die mobile Sortierauswahl). */
+export const SORT_FELDER: { feld: IhAuftragSortFeld; label: string }[] = [
+  { feld: "sapAuftragsnummer", label: "SAP-Auftrag" },
+  { feld: "technischerPlatz", label: "Techn. Platz" },
+  { feld: "fachbereich", label: "Fachbereich" },
+  { feld: "gewerk", label: "Gewerk" },
+  { feld: "anzahlAufgaben", label: "Aufgaben" },
+  { feld: "angelegt", label: "Angelegt" },
+];
+
+/** Kompakte Sortierauswahl für die mobile Karten-Ansicht. */
+export function MobilSortierung({
+  sortBy,
+  sortDir,
+  onSort,
+}: {
+  sortBy: IhAuftragSortFeld | undefined;
+  sortDir: "asc" | "desc";
+  onSort: (feld: IhAuftragSortFeld | undefined, dir: "asc" | "desc") => void;
+}) {
+  const aktuell = sortBy ? `${sortBy}|${sortDir}` : "standard";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn("gap-1", sortBy && "border-primary text-primary")}
+        >
+          <ArrowUpDown className="h-4 w-4" /> Sortieren
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80 w-56 overflow-auto">
+        <DropdownMenuRadioGroup
+          value={aktuell}
+          onValueChange={(v) => {
+            if (v === "standard") {
+              onSort(undefined, "asc");
+              return;
+            }
+            const [feld, dir] = v.split("|");
+            onSort(feld as IhAuftragSortFeld, dir as "asc" | "desc");
+          }}
+        >
+          <DropdownMenuRadioItem value="standard">Standard (neueste zuerst)</DropdownMenuRadioItem>
+          {SORT_FELDER.map(({ feld, label }) => (
+            <Fragment key={feld}>
+              <DropdownMenuRadioItem value={`${feld}|asc`}>{label} ↑</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value={`${feld}|desc`}>{label} ↓</DropdownMenuRadioItem>
+            </Fragment>
+          ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
