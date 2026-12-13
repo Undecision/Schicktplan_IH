@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { AufgabeStatus as PrismaAufgabeStatus, LangtextQuelle, Prisma } from "@prisma/client";
 import type {
+  AuthenticatedUser,
   CreateIhAuftragRequest,
   IhAuftragFilter,
   IhAuftragListItem,
@@ -35,37 +36,116 @@ export class IhAuftraegeService {
    * Gefilterte, paginierte Auftragsübersicht (Planung). Pro Auftrag werden die
    * Aufgabenzahlen (gesamt/offen) sowie der E14-Konflikt mitgeliefert.
    */
-  async list(filter: IhAuftragFilter = {}): Promise<Paginated<IhAuftragListItem>> {
+  /** Übersetzt den Spalten-Sortierwunsch in ein Prisma-orderBy. */
+  private baueOrderBy(filter: IhAuftragFilter): Prisma.IhAuftragOrderByWithRelationInput {
+    const dir: Prisma.SortOrder = filter.sortDir === "asc" ? "asc" : "desc";
+    switch (filter.sortBy) {
+      case "sapAuftragsnummer":
+        return { sapAuftragsnummer: dir };
+      case "technischerPlatz":
+        return { technischerPlatzCodeRoh: dir };
+      case "fachbereich":
+        return { fachbereich: { name: dir } };
+      case "gewerk":
+        return { gewerk: { name: dir } };
+      case "anzahlAufgaben":
+        return { aufgaben: { _count: dir } };
+      case "angelegt":
+        return { sapErstellungsdatum: dir };
+      default:
+        return { createdAt: "desc" };
+    }
+  }
+
+  async list(
+    filter: IhAuftragFilter = {},
+    user?: AuthenticatedUser,
+  ): Promise<Paginated<IhAuftragListItem>> {
     const page = Math.max(1, filter.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, filter.pageSize ?? 25));
 
     const where: Prisma.IhAuftragWhereInput = { deletedAt: null };
+    const und: Prisma.IhAuftragWhereInput[] = [];
+
+    // Gewerke-Sichtbarkeit (wie Reporting/Übergaben): eingeschränkte Nutzer sehen
+    // ihre Gewerke PLUS noch nicht zugeordnete Aufträge (gewerkId leer).
+    if (user && user.gewerkeSichtbarkeit.length > 0) {
+      und.push({
+        OR: [{ gewerk: { name: { in: user.gewerkeSichtbarkeit } } }, { gewerkId: null }],
+      });
+    }
+
     if (filter.q?.trim()) {
       const q = filter.q.trim();
-      where.OR = [
-        { sapAuftragsnummer: { contains: q, mode: "insensitive" } },
-        { kurztext: { contains: q, mode: "insensitive" } },
-        { easyFlowTag: { contains: q, mode: "insensitive" } },
-        { technischerPlatzCodeRoh: { contains: q, mode: "insensitive" } },
-        { produktionsbereich: { contains: q, mode: "insensitive" } },
-        { technischerPlatz: { code: { contains: q, mode: "insensitive" } } },
-        { technischerPlatz: { bezeichnung: { contains: q, mode: "insensitive" } } },
-      ];
+      und.push({
+        OR: [
+          { sapAuftragsnummer: { contains: q, mode: "insensitive" } },
+          { kurztext: { contains: q, mode: "insensitive" } },
+          { easyFlowTag: { contains: q, mode: "insensitive" } },
+          { technischerPlatzCodeRoh: { contains: q, mode: "insensitive" } },
+          { produktionsbereich: { contains: q, mode: "insensitive" } },
+          { technischerPlatz: { code: { contains: q, mode: "insensitive" } } },
+          { technischerPlatz: { bezeichnung: { contains: q, mode: "insensitive" } } },
+        ],
+      });
     }
+
+    // Excel-Spaltenfilter (Teilstrings).
+    if (filter.sapAuftragsnummer?.trim())
+      where.sapAuftragsnummer = { contains: filter.sapAuftragsnummer.trim(), mode: "insensitive" };
+    if (filter.kurztext?.trim()) {
+      const k = filter.kurztext.trim();
+      und.push({
+        OR: [
+          { kurztext: { contains: k, mode: "insensitive" } },
+          { easyFlowTag: { contains: k, mode: "insensitive" } },
+        ],
+      });
+    }
+    if (filter.technischerPlatz?.trim()) {
+      const t = filter.technischerPlatz.trim();
+      und.push({
+        OR: [
+          { technischerPlatzCodeRoh: { contains: t, mode: "insensitive" } },
+          { technischerPlatz: { code: { contains: t, mode: "insensitive" } } },
+          { technischerPlatz: { bezeichnung: { contains: t, mode: "insensitive" } } },
+          { produktionsbereich: { contains: t, mode: "insensitive" } },
+        ],
+      });
+    }
+
+    // Mehrfachauswahl Fachbereich / Gewerk (jeweils optional inkl. „ohne").
+    const fbOder: Prisma.IhAuftragWhereInput[] = [];
+    if (filter.fachbereichIds?.length)
+      fbOder.push({ fachbereichId: { in: filter.fachbereichIds } });
+    if (filter.ohneFachbereich) fbOder.push({ fachbereichId: null });
+    if (fbOder.length) und.push({ OR: fbOder });
+
+    const gwOder: Prisma.IhAuftragWhereInput[] = [];
+    if (filter.gewerkIds?.length) gwOder.push({ gewerkId: { in: filter.gewerkIds } });
+    if (filter.ohneGewerk) gwOder.push({ gewerkId: null });
+    if (gwOder.length) und.push({ OR: gwOder });
+
+    if (filter.fachbereichId) where.fachbereichId = filter.fachbereichId;
+
+    // SAP-Status: Spaltenfilter + Toggle (offen) + explizit.
+    if (filter.sapStatus) where.sapAbgeschlossen = filter.sapStatus === "abgeschlossen";
     if (typeof filter.offen === "boolean") where.offen = filter.offen;
     if (typeof filter.sapAbgeschlossen === "boolean")
       where.sapAbgeschlossen = filter.sapAbgeschlossen;
-    if (filter.fachbereichId) where.fachbereichId = filter.fachbereichId;
+
     // Konfliktvorfilter (E14): abgeschlossen + mind. eine offene Aufgabe.
     if (filter.nurKonflikt) {
       where.sapAbgeschlossen = true;
       where.aufgaben = { some: { deletedAt: null, status: { in: OFFENE_STATUS } } };
     }
 
+    if (und.length) where.AND = und;
+
     const [rows, total] = await Promise.all([
       this.prisma.ihAuftrag.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: this.baueOrderBy(filter),
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {

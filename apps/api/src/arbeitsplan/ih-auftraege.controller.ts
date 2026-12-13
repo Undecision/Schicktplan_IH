@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import type { AuthenticatedUser } from "@schichtbuch/shared";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
+import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Audited } from "../audit/decorators/audited.decorator";
 import { IhAuftraegeService } from "./ih-auftraege.service";
 import { CreateIhAuftragDto } from "./dto/create-ih-auftrag.dto";
@@ -13,8 +15,8 @@ export class IhAuftraegeController {
 
   @RequirePermissions("arbeitsplan:planung:read")
   @Get()
-  list(@Query() query: IhAuftragQueryDto) {
-    return this.service.list(query);
+  list(@CurrentUser() user: AuthenticatedUser, @Query() query: IhAuftragQueryDto) {
+    return this.service.list(query, user);
   }
 
   @RequirePermissions("arbeitsplan:planung:read")

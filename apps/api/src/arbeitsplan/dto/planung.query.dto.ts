@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import {
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -22,6 +23,8 @@ import { IsEnum } from "class-validator";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const toBool = ({ value }: { value: unknown }) =>
   value === "true" ? true : value === "false" ? false : value;
+const toArray = ({ value }: { value: unknown }) =>
+  value === undefined || value === null ? value : Array.isArray(value) ? value : [value];
 
 export class IhAuftragQueryDto implements IhAuftragFilter {
   @ApiPropertyOptional()
@@ -51,6 +54,78 @@ export class IhAuftragQueryDto implements IhAuftragFilter {
   @IsOptional()
   @IsUUID("4")
   fachbereichId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  sapAuftragsnummer?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  technischerPlatz?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  kurztext?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID("4", { each: true })
+  fachbereichIds?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(toBool)
+  @IsBoolean()
+  ohneFachbereich?: boolean;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID("4", { each: true })
+  gewerkIds?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(toBool)
+  @IsBoolean()
+  ohneGewerk?: boolean;
+
+  @ApiPropertyOptional({ enum: ["offen", "abgeschlossen"] })
+  @IsOptional()
+  @IsIn(["offen", "abgeschlossen"])
+  sapStatus?: "offen" | "abgeschlossen";
+
+  @ApiPropertyOptional({
+    enum: [
+      "sapAuftragsnummer",
+      "technischerPlatz",
+      "fachbereich",
+      "gewerk",
+      "anzahlAufgaben",
+      "angelegt",
+    ],
+  })
+  @IsOptional()
+  @IsIn([
+    "sapAuftragsnummer",
+    "technischerPlatz",
+    "fachbereich",
+    "gewerk",
+    "anzahlAufgaben",
+    "angelegt",
+  ])
+  sortBy?: IhAuftragFilter["sortBy"];
+
+  @ApiPropertyOptional({ enum: ["asc", "desc"] })
+  @IsOptional()
+  @IsIn(["asc", "desc"])
+  sortDir?: "asc" | "desc";
 
   @ApiPropertyOptional()
   @IsOptional()

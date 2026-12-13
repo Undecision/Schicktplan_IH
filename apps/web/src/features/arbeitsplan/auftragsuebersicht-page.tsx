@@ -8,8 +8,9 @@ import {
   Search,
   SlidersHorizontal,
   Upload,
+  X,
 } from "lucide-react";
-import type { IhAuftragFilter } from "@schichtbuch/shared";
+import type { IhAuftragFilter, IhAuftragSortFeld } from "@schichtbuch/shared";
 import {
   Table,
   TableBody,
@@ -23,37 +24,134 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { RequirePermission } from "@/features/auth/protected-route";
-import { useIhAuftraege } from "./planung-queries";
+import { useFachbereiche, useGewerke, useIhAuftraege } from "./planung-queries";
 import { IhAuftragFormDialog } from "./ih-auftrag-form-dialog";
 import { SapImportDialog } from "./sap-import-dialog";
 import { ArbeitsplatzZuordnungDialog } from "./arbeitsplatz-zuordnung-dialog";
+import { MehrfachFilter, SortKopf, StatusFilter } from "./auftrag-tabellen-kopf";
 import { formatDatum } from "./format";
+
+/** Verzögert einen Wert (für Tipp-Filter), damit nicht jede Taste eine Abfrage auslöst. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const h = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(h);
+  }, [value, ms]);
+  return v;
+}
 
 export function AuftragsuebersichtPage() {
   const [suchInput, setSuchInput] = useState("");
-  const [suche, setSuche] = useState("");
-  const [nurOffen, setNurOffen] = useState(false);
+  const suche = useDebounced(suchInput, 300);
+
+  // Spalten-Textfilter
+  const [sapInput, setSapInput] = useState("");
+  const sapFilter = useDebounced(sapInput, 300);
+  const [platzInput, setPlatzInput] = useState("");
+  const platzFilter = useDebounced(platzInput, 300);
+  const [kurzInput, setKurzInput] = useState("");
+  const kurzFilter = useDebounced(kurzInput, 300);
+
+  // Spalten-Auswahlfilter
+  const [fachbereichIds, setFachbereichIds] = useState<string[]>([]);
+  const [ohneFachbereich, setOhneFachbereich] = useState(false);
+  const [gewerkIds, setGewerkIds] = useState<string[]>([]);
+  const [ohneGewerk, setOhneGewerk] = useState(false);
+  const [sapStatus, setSapStatus] = useState<"offen" | "abgeschlossen" | undefined>();
   const [nurKonflikt, setNurKonflikt] = useState(false);
+
+  // Sortierung
+  const [sortBy, setSortBy] = useState<IhAuftragSortFeld | undefined>();
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [zuordnungOpen, setZuordnungOpen] = useState(false);
 
+  const { data: fachbereiche } = useFachbereiche();
+  const { data: gewerke } = useGewerke();
+
+  const sortSetzen = (feld: IhAuftragSortFeld | undefined, dir: "asc" | "desc") => {
+    setSortBy(feld);
+    setSortDir(dir);
+  };
+
+  const filterAktiv =
+    !!suche ||
+    !!sapFilter ||
+    !!platzFilter ||
+    !!kurzFilter ||
+    fachbereichIds.length > 0 ||
+    ohneFachbereich ||
+    gewerkIds.length > 0 ||
+    ohneGewerk ||
+    !!sapStatus ||
+    nurKonflikt;
+
+  const alleFilterZuruecksetzen = () => {
+    setSuchInput("");
+    setSapInput("");
+    setPlatzInput("");
+    setKurzInput("");
+    setFachbereichIds([]);
+    setOhneFachbereich(false);
+    setGewerkIds([]);
+    setOhneGewerk(false);
+    setSapStatus(undefined);
+    setNurKonflikt(false);
+  };
+
   useEffect(() => {
-    const h = setTimeout(() => setSuche(suchInput.trim()), 300);
-    return () => clearTimeout(h);
-  }, [suchInput]);
-  useEffect(() => setPage(1), [suche, nurOffen, nurKonflikt]);
+    setPage(1);
+  }, [
+    suche,
+    sapFilter,
+    platzFilter,
+    kurzFilter,
+    fachbereichIds,
+    ohneFachbereich,
+    gewerkIds,
+    ohneGewerk,
+    sapStatus,
+    nurKonflikt,
+    sortBy,
+    sortDir,
+  ]);
 
   const filter = useMemo<IhAuftragFilter>(
     () => ({
       q: suche || undefined,
-      offen: nurOffen || undefined,
+      sapAuftragsnummer: sapFilter || undefined,
+      technischerPlatz: platzFilter || undefined,
+      kurztext: kurzFilter || undefined,
+      fachbereichIds: fachbereichIds.length ? fachbereichIds : undefined,
+      ohneFachbereich: ohneFachbereich || undefined,
+      gewerkIds: gewerkIds.length ? gewerkIds : undefined,
+      ohneGewerk: ohneGewerk || undefined,
+      sapStatus,
       nurKonflikt: nurKonflikt || undefined,
+      sortBy,
+      sortDir: sortBy ? sortDir : undefined,
       page,
       pageSize: 25,
     }),
-    [suche, nurOffen, nurKonflikt, page],
+    [
+      suche,
+      sapFilter,
+      platzFilter,
+      kurzFilter,
+      fachbereichIds,
+      ohneFachbereich,
+      gewerkIds,
+      ohneGewerk,
+      sapStatus,
+      nurKonflikt,
+      sortBy,
+      sortDir,
+      page,
+    ],
   );
   const { data, isLoading, isError } = useIhAuftraege(filter);
 
@@ -73,13 +171,14 @@ export function AuftragsuebersichtPage() {
             />
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={nurOffen} onCheckedChange={setNurOffen} />
-            Nur offene
-          </label>
-          <label className="flex items-center gap-2 text-sm">
             <Switch checked={nurKonflikt} onCheckedChange={setNurKonflikt} />
             Nur Konflikte
           </label>
+          {filterAktiv && (
+            <Button variant="ghost" size="sm" onClick={alleFilterZuruecksetzen}>
+              <X className="mr-1 h-4 w-4" /> Filter zurücksetzen
+            </Button>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <RequirePermission permission="arbeitsplan:import:sap">
@@ -109,15 +208,114 @@ export function AuftragsuebersichtPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>SAP-Auftrag</TableHead>
-                  <TableHead>Techn. Platz</TableHead>
+                  <TableHead>
+                    <SortKopf
+                      label="SAP-Auftrag"
+                      feld="sapAuftragsnummer"
+                      sortBy={sortBy}
+                      sortDir={sortDir}
+                      onSort={sortSetzen}
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortKopf
+                      label="Techn. Platz"
+                      feld="technischerPlatz"
+                      sortBy={sortBy}
+                      sortDir={sortDir}
+                      onSort={sortSetzen}
+                    />
+                  </TableHead>
                   <TableHead>Kurztext</TableHead>
-                  <TableHead>Fachbereich</TableHead>
-                  <TableHead>Gewerk</TableHead>
-                  <TableHead className="text-center">Aufgaben</TableHead>
+                  <TableHead>
+                    <SortKopf
+                      label="Fachbereich"
+                      feld="fachbereich"
+                      sortBy={sortBy}
+                      sortDir={sortDir}
+                      onSort={sortSetzen}
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortKopf
+                      label="Gewerk"
+                      feld="gewerk"
+                      sortBy={sortBy}
+                      sortDir={sortDir}
+                      onSort={sortSetzen}
+                    />
+                  </TableHead>
+                  <TableHead className="text-center">
+                    <SortKopf
+                      label="Aufgaben"
+                      feld="anzahlAufgaben"
+                      sortBy={sortBy}
+                      sortDir={sortDir}
+                      onSort={sortSetzen}
+                      className="mx-auto"
+                    />
+                  </TableHead>
                   <TableHead className="text-center">offen</TableHead>
                   <TableHead>SAP</TableHead>
-                  <TableHead>Angelegt</TableHead>
+                  <TableHead>
+                    <SortKopf
+                      label="Angelegt"
+                      feld="angelegt"
+                      sortBy={sortBy}
+                      sortDir={sortDir}
+                      onSort={sortSetzen}
+                    />
+                  </TableHead>
+                </TableRow>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="py-1.5">
+                    <Input
+                      value={sapInput}
+                      onChange={(e) => setSapInput(e.target.value)}
+                      placeholder="Filter…"
+                      className="h-8"
+                    />
+                  </TableHead>
+                  <TableHead className="py-1.5">
+                    <Input
+                      value={platzInput}
+                      onChange={(e) => setPlatzInput(e.target.value)}
+                      placeholder="Filter…"
+                      className="h-8"
+                    />
+                  </TableHead>
+                  <TableHead className="py-1.5">
+                    <Input
+                      value={kurzInput}
+                      onChange={(e) => setKurzInput(e.target.value)}
+                      placeholder="Filter…"
+                      className="h-8"
+                    />
+                  </TableHead>
+                  <TableHead className="py-1.5">
+                    <MehrfachFilter
+                      optionen={fachbereiche ?? []}
+                      auswahl={fachbereichIds}
+                      onAuswahl={setFachbereichIds}
+                      ohne={ohneFachbereich}
+                      onOhne={setOhneFachbereich}
+                    />
+                  </TableHead>
+                  <TableHead className="py-1.5">
+                    <MehrfachFilter
+                      optionen={gewerke ?? []}
+                      auswahl={gewerkIds}
+                      onAuswahl={setGewerkIds}
+                      ohne={ohneGewerk}
+                      onOhne={setOhneGewerk}
+                    />
+                  </TableHead>
+                  <TableHead className="py-1.5" />
+                  <TableHead className="py-1.5" />
+                  <TableHead className="py-1.5">
+                    <StatusFilter value={sapStatus} onChange={setSapStatus} />
+                  </TableHead>
+                  <TableHead className="py-1.5" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -150,7 +348,14 @@ export function AuftragsuebersichtPage() {
                     >
                       {a.technischerPlatzCode ?? "–"}
                     </TableCell>
-                    <TableCell className="max-w-xs truncate">{a.kurztext}</TableCell>
+                    <TableCell className="max-w-xs">
+                      <div className="truncate">{a.kurztext}</div>
+                      {a.easyFlowTag && (
+                        <span className="text-xs text-muted-foreground">
+                          EasyFlow-TAG {a.easyFlowTag}
+                        </span>
+                      )}
+                    </TableCell>
                     <TableCell>{a.fachbereichName ?? "–"}</TableCell>
                     <TableCell>{a.gewerkName ?? "–"}</TableCell>
                     <TableCell className="text-center">{a.anzahlAufgaben}</TableCell>
@@ -162,7 +367,7 @@ export function AuftragsuebersichtPage() {
                         <Badge variant="outline">offen</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatDatum(a.sapErstellungsdatum ?? a.createdAt)}
                     </TableCell>
                   </TableRow>

@@ -183,6 +183,15 @@ export interface ZeitbuchungTagesuebersicht {
 
 // --- Planung (Phase 3): Übersichten, Duplizieren, Export ---------------------
 
+/** Sortierbare Spalten der Auftragsübersicht. */
+export type IhAuftragSortFeld =
+  | "sapAuftragsnummer"
+  | "technischerPlatz"
+  | "fachbereich"
+  | "gewerk"
+  | "anzahlAufgaben"
+  | "angelegt";
+
 export interface IhAuftragFilter {
   q?: string;
   /** Nur offene bzw. nur abgeschlossene SAP-Aufträge. */
@@ -191,6 +200,26 @@ export interface IhAuftragFilter {
   /** Nur Aufträge mit E14-Konflikt (abgeschlossen, aber offene Aufgaben). */
   nurKonflikt?: boolean;
   fachbereichId?: string;
+  // --- Excel-artige Spaltenfilter ---
+  /** Teilstring-Filter auf die SAP-Auftragsnummer. */
+  sapAuftragsnummer?: string;
+  /** Teilstring-Filter auf den technischen Platz (Code/Bezeichnung). */
+  technischerPlatz?: string;
+  /** Teilstring-Filter auf Kurztext/EasyFlow-TAG. */
+  kurztext?: string;
+  /** Mehrfachauswahl Fachbereiche (UUIDs). */
+  fachbereichIds?: string[];
+  /** Auch Aufträge ohne Fachbereich einschließen. */
+  ohneFachbereich?: boolean;
+  /** Mehrfachauswahl Gewerke (UUIDs). */
+  gewerkIds?: string[];
+  /** Auch Aufträge ohne Gewerk einschließen. */
+  ohneGewerk?: boolean;
+  /** SAP-Status-Spaltenfilter. */
+  sapStatus?: "offen" | "abgeschlossen";
+  // --- Sortierung ---
+  sortBy?: IhAuftragSortFeld;
+  sortDir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
 }
