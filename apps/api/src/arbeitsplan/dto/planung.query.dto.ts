@@ -101,6 +101,12 @@ export class IhAuftragQueryDto implements IhAuftragFilter {
   @IsIn(["offen", "abgeschlossen"])
   sapStatus?: "offen" | "abgeschlossen";
 
+  @ApiPropertyOptional({ description: "Alle Gewerke anzeigen (nur mit passender Permission)." })
+  @IsOptional()
+  @Transform(toBool)
+  @IsBoolean()
+  alleGewerke?: boolean;
+
   @ApiPropertyOptional({
     enum: [
       "sapAuftragsnummer",

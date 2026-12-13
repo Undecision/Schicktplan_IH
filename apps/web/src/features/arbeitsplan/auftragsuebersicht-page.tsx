@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { RequirePermission } from "@/features/auth/protected-route";
+import { useAuth } from "@/features/auth/auth-context";
 import { useFachbereiche, useGewerke, useIhAuftraege } from "./planung-queries";
 import { IhAuftragFormDialog } from "./ih-auftrag-form-dialog";
 import { SapImportDialog } from "./sap-import-dialog";
@@ -64,6 +65,14 @@ export function AuftragsuebersichtPage() {
   const [ohneGewerk, setOhneGewerk] = useState(false);
   const [sapStatus, setSapStatus] = useState<"offen" | "abgeschlossen" | undefined>();
   const [nurKonflikt, setNurKonflikt] = useState(false);
+  const [alleGewerke, setAlleGewerke] = useState(false);
+
+  // „Alle Gewerke anzeigen"-Schalter nur, wenn der Nutzer das darf UND selbst
+  // eine Gewerke-Einschränkung hat (sonst sieht er ohnehin alles).
+  const { user, hasPermission } = useAuth();
+  const zeigeAlleGewerkeSchalter =
+    hasPermission("arbeitsplan:planung:alle-gewerke") &&
+    (user?.gewerkeSichtbarkeit.length ?? 0) > 0;
 
   // Sortierung
   const [sortBy, setSortBy] = useState<IhAuftragSortFeld | undefined>();
@@ -120,6 +129,7 @@ export function AuftragsuebersichtPage() {
     ohneGewerk,
     sapStatus,
     nurKonflikt,
+    alleGewerke,
     sortBy,
     sortDir,
   ]);
@@ -136,6 +146,7 @@ export function AuftragsuebersichtPage() {
       ohneGewerk: ohneGewerk || undefined,
       sapStatus,
       nurKonflikt: nurKonflikt || undefined,
+      alleGewerke: alleGewerke || undefined,
       sortBy,
       sortDir: sortBy ? sortDir : undefined,
       page,
@@ -152,6 +163,7 @@ export function AuftragsuebersichtPage() {
       ohneGewerk,
       sapStatus,
       nurKonflikt,
+      alleGewerke,
       sortBy,
       sortDir,
       page,
@@ -197,6 +209,15 @@ export function AuftragsuebersichtPage() {
             <Switch checked={nurKonflikt} onCheckedChange={setNurKonflikt} />
             Nur Konflikte
           </label>
+          {zeigeAlleGewerkeSchalter && (
+            <label
+              className="flex items-center gap-2 text-sm"
+              title="Gewerke-Sichtbarkeit aufheben"
+            >
+              <Switch checked={alleGewerke} onCheckedChange={setAlleGewerke} />
+              Alle Gewerke
+            </label>
+          )}
           {filterAktiv && (
             <Button variant="ghost" size="sm" onClick={alleFilterZuruecksetzen}>
               <X className="mr-1 h-4 w-4" /> Filter zurücksetzen

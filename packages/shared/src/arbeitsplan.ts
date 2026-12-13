@@ -217,6 +217,12 @@ export interface IhAuftragFilter {
   ohneGewerk?: boolean;
   /** SAP-Status-Spaltenfilter. */
   sapStatus?: "offen" | "abgeschlossen";
+  /**
+   * Gewerke-Sichtbarkeit aufheben und alle Gewerke anzeigen. Wirkt nur bei
+   * Nutzern mit Permission „arbeitsplan:planung:alle-gewerke" (server-seitig
+   * geprüft); sonst ohne Effekt.
+   */
+  alleGewerke?: boolean;
   // --- Sortierung ---
   sortBy?: IhAuftragSortFeld;
   sortDir?: "asc" | "desc";

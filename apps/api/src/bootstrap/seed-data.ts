@@ -74,6 +74,10 @@ const ROLE_PERMISSIONS: Record<Rolle, readonly PermissionKey[]> = {
     "berichte:read",
     "berichte:freigeben",
     "audit:read",
+    // Nur Meister (und Admin) dürfen im Standard die Gewerke-Sichtbarkeit
+    // in der Auftragsübersicht aufheben; pro Rolle in der Rollenverwaltung
+    // an-/abschaltbar.
+    "arbeitsplan:planung:alle-gewerke",
     ...ARBEITSPLAN_PLANER,
   ],
   [Rolle.SCHICHTLEITER]: [
@@ -155,11 +159,19 @@ const DEFAULT_SCHICHTEN = [
  */
 export async function syncBerechtigungen(prisma: SeedPrisma): Promise<void> {
   for (const key of PERMISSIONS) {
-    await prisma.permission.upsert({
+    const vorher = await prisma.permission.findUnique({ where: { key } });
+    const permission = await prisma.permission.upsert({
       where: { key },
       create: { key, description: PERMISSION_DESCRIPTIONS[key] },
       update: { description: PERMISSION_DESCRIPTIONS[key] },
     });
+    // Eine NEU eingeführte Permission einmalig an die Rollen vergeben, die sie
+    // laut Standard besitzen sollen (additiv, ohne Bestehendes zu überschreiben).
+    // Danach wird sie nicht erneut gesetzt – so bleibt ein späteres Deaktivieren
+    // über die Rollenverwaltung erhalten.
+    if (!vorher) {
+      await gewaehreNeuePermissionAnStandardrollen(prisma, key, permission.id);
+    }
   }
   const admin = await prisma.role.upsert({
     where: { name: Rolle.ADMINISTRATOR },
@@ -167,6 +179,28 @@ export async function syncBerechtigungen(prisma: SeedPrisma): Promise<void> {
     update: {},
   });
   await setzeRollenPermissions(prisma, admin.id, PERMISSIONS);
+}
+
+/**
+ * Vergibt eine gerade erst angelegte Permission an alle Systemrollen, deren
+ * Standard-Set sie enthält (Administrator ausgenommen – der wird vollständig
+ * synchronisiert). Idempotent; greift nur, wenn die Rolle bereits existiert.
+ */
+async function gewaehreNeuePermissionAnStandardrollen(
+  prisma: SeedPrisma,
+  key: PermissionKey,
+  permissionId: string,
+): Promise<void> {
+  for (const rolle of ROLLEN) {
+    if (rolle === Rolle.ADMINISTRATOR) continue;
+    if (!ROLE_PERMISSIONS[rolle].includes(key)) continue;
+    const role = await prisma.role.findUnique({ where: { name: rolle } });
+    if (!role) continue;
+    await prisma.rolePermission.createMany({
+      data: [{ roleId: role.id, permissionId }],
+      skipDuplicates: true,
+    });
+  }
 }
 
 async function seedRollen(prisma: SeedPrisma) {

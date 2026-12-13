@@ -22,13 +22,16 @@ describe("Arbeitsplan – Auftragsübersicht Filter/Sortierung (e2e)", () => {
   let gewerkAName = "";
   let gewerkBName = "";
 
-  const user = (gewerkeSichtbarkeit: string[]): AuthenticatedUser => ({
+  const user = (
+    gewerkeSichtbarkeit: string[],
+    permissions: AuthenticatedUser["permissions"] = [],
+  ): AuthenticatedUser => ({
     id: "00000000-0000-0000-0000-000000000000",
     username: "test",
     email: "test@example.com",
     name: "Test",
     rollen: [],
-    permissions: [],
+    permissions,
     gewerkeSichtbarkeit,
   });
 
@@ -93,6 +96,17 @@ describe("Arbeitsplan – Auftragsübersicht Filter/Sortierung (e2e)", () => {
 
   it("Gewerke-Sichtbarkeit: leer = alles sichtbar", async () => {
     expect(await nummern({}, user([]))).toEqual([A1, A2, A3]);
+  });
+
+  it("alleGewerke hebt die Einschränkung auf – nur mit Permission", async () => {
+    const mitRecht = user([gewerkAName], ["arbeitsplan:planung:alle-gewerke"]);
+    const ohneRecht = user([gewerkAName]);
+    // Mit Permission + alleGewerke -> alles sichtbar.
+    expect(await nummern({ alleGewerke: true }, mitRecht)).toEqual([A1, A2, A3]);
+    // Ohne Permission bleibt es trotz alleGewerke bei der Einschränkung.
+    expect(await nummern({ alleGewerke: true }, ohneRecht)).toEqual([A1, A3]);
+    // Mit Permission, aber Schalter aus -> weiterhin eingeschränkt.
+    expect(await nummern({}, mitRecht)).toEqual([A1, A3]);
   });
 
   it("sortiert nach SAP-Auftragsnummer aufsteigend", async () => {

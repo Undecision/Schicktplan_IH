@@ -69,7 +69,11 @@ export class IhAuftraegeService {
 
     // Gewerke-Sichtbarkeit (wie Reporting/Übergaben): eingeschränkte Nutzer sehen
     // ihre Gewerke PLUS noch nicht zugeordnete Aufträge (gewerkId leer).
-    if (user && user.gewerkeSichtbarkeit.length > 0) {
+    // Nutzer mit Permission „arbeitsplan:planung:alle-gewerke" können die
+    // Einschränkung per Umschalter (alleGewerke) aufheben – server-seitig geprüft.
+    const darfAlleGewerke = user?.permissions.includes("arbeitsplan:planung:alle-gewerke") ?? false;
+    const alleGewerkeAnzeigen = !!filter.alleGewerke && darfAlleGewerke;
+    if (user && user.gewerkeSichtbarkeit.length > 0 && !alleGewerkeAnzeigen) {
       und.push({
         OR: [{ gewerk: { name: { in: user.gewerkeSichtbarkeit } } }, { gewerkId: null }],
       });
