@@ -1,6 +1,11 @@
 import type {
   AnlageListItem,
   CreateAnlageRequest,
+  CreateVorlageRequest,
+  VorlageListItem,
+  WartungsrueckgabeDaten,
+  WartungsuebergabeDaten,
+  WartungsuebergabeView,
   UpdateAnlageRequest,
   WartungsereignisDetail,
   WartungsereignisFilter,
@@ -88,5 +93,102 @@ export async function fetchTechnischePlaetze(): Promise<
 > {
   const { data } =
     await apiClient.get<{ id: string; code: string; bezeichnung: string }[]>("/technische-plaetze");
+  return data;
+}
+
+// --- Wartungsübergabe -----------------------------------------------------------
+
+export async function erstelleUebergabe(
+  ereignisId: string,
+  uebergabe: WartungsuebergabeDaten,
+): Promise<WartungsuebergabeView> {
+  const { data } = await apiClient.post<WartungsuebergabeView>(
+    `/arbeitsplan/wartung/ereignisse/${ereignisId}/uebergaben`,
+    { uebergabe },
+  );
+  return data;
+}
+
+export async function aktualisiereUebergabe(
+  id: string,
+  uebergabe: WartungsuebergabeDaten,
+): Promise<WartungsuebergabeView> {
+  const { data } = await apiClient.patch<WartungsuebergabeView>(
+    `/arbeitsplan/wartungsuebergaben/${id}`,
+    {
+      uebergabe,
+    },
+  );
+  return data;
+}
+
+export async function speichereRueckgabe(
+  id: string,
+  rueckgabe: WartungsrueckgabeDaten,
+): Promise<WartungsuebergabeView> {
+  const { data } = await apiClient.post<WartungsuebergabeView>(
+    `/arbeitsplan/wartungsuebergaben/${id}/rueckgabe`,
+    { rueckgabe },
+  );
+  return data;
+}
+
+export async function ladeSigniertHoch(id: string, file: File): Promise<WartungsuebergabeView> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await apiClient.post<WartungsuebergabeView>(
+    `/arbeitsplan/wartungsuebergaben/${id}/signiert`,
+    form,
+    { headers: { "Content-Type": "multipart/form-data" }, timeout: 180_000 },
+  );
+  return data;
+}
+
+/** Dateiname aus Content-Disposition (falls vorhanden). */
+function dateinameAus(header: unknown, ersatz: string): string {
+  const m = /filename="?([^";]+)"?/i.exec(String(header ?? ""));
+  return m?.[1] ?? ersatz;
+}
+
+/** Datei über die API (mit Anmeldung) laden und speichern. */
+export async function ladeDateiHerunter(
+  pfad: string,
+  ersatzName: string,
+  post?: unknown,
+): Promise<void> {
+  const response = post
+    ? await apiClient.post(pfad, post, { responseType: "blob" })
+    : await apiClient.get(pfad, { responseType: "blob" });
+  const url = URL.createObjectURL(response.data as Blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = dateinameAus(response.headers["content-disposition"], ersatzName);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+// --- Vorlagen ---------------------------------------------------------------------
+
+export async function fetchVorlagen(): Promise<VorlageListItem[]> {
+  const { data } = await apiClient.get<VorlageListItem[]>("/arbeitsplan/vorlagen");
+  return data;
+}
+
+export async function fetchVorlageHtml(id: string | null): Promise<string> {
+  const { data } = await apiClient.get<{ html: string }>(
+    id ? `/arbeitsplan/vorlagen/${id}/html` : "/arbeitsplan/vorlagen/system",
+  );
+  return data.html;
+}
+
+export async function erstelleVorlage(payload: CreateVorlageRequest): Promise<VorlageListItem> {
+  const { data } = await apiClient.post<VorlageListItem>("/arbeitsplan/vorlagen", payload);
+  return data;
+}
+
+export async function setzeStandardVorlage(id: string): Promise<VorlageListItem[]> {
+  const { data } = await apiClient.put<VorlageListItem[]>(`/arbeitsplan/vorlagen/${id}/standard`);
   return data;
 }

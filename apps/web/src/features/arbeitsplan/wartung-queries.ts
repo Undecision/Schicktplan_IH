@@ -1,10 +1,20 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  CreateVorlageRequest,
+  WartungsrueckgabeDaten,
+  WartungsuebergabeDaten,
   CreateAnlageRequest,
   UpdateAnlageRequest,
   WartungsereignisFilter,
 } from "@schichtbuch/shared";
 import {
+  aktualisiereUebergabe,
+  erstelleUebergabe,
+  erstelleVorlage,
+  fetchVorlagen,
+  ladeSigniertHoch,
+  setzeStandardVorlage,
+  speichereRueckgabe,
   createAnlage,
   fetchAnlagen,
   fetchTechnischePlaetze,
@@ -85,3 +95,47 @@ export function useSpeichereAnlage() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: WARTUNG_KEY }),
   });
 }
+
+// --- Wartungsübergabe -------------------------------------------------------------
+
+function useWartungMutation<TVars, TResult>(fn: (v: TVars) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: WARTUNG_KEY }),
+  });
+}
+
+export const useErstelleUebergabe = () =>
+  useWartungMutation((v: { ereignisId: string; uebergabe: WartungsuebergabeDaten }) =>
+    erstelleUebergabe(v.ereignisId, v.uebergabe),
+  );
+
+export const useAktualisiereUebergabe = () =>
+  useWartungMutation((v: { id: string; uebergabe: WartungsuebergabeDaten }) =>
+    aktualisiereUebergabe(v.id, v.uebergabe),
+  );
+
+export const useSpeichereRueckgabe = () =>
+  useWartungMutation((v: { id: string; rueckgabe: WartungsrueckgabeDaten }) =>
+    speichereRueckgabe(v.id, v.rueckgabe),
+  );
+
+export const useLadeSigniertHoch = () =>
+  useWartungMutation((v: { id: string; file: File }) => ladeSigniertHoch(v.id, v.file));
+
+// --- Vorlagen ---------------------------------------------------------------------
+
+export function useVorlagen(aktiv = true) {
+  return useQuery({
+    queryKey: [...WARTUNG_KEY, "vorlagen"],
+    queryFn: fetchVorlagen,
+    enabled: aktiv,
+  });
+}
+
+export const useErstelleVorlage = () =>
+  useWartungMutation((v: CreateVorlageRequest) => erstelleVorlage(v));
+
+export const useSetzeStandardVorlage = () =>
+  useWartungMutation((id: string) => setzeStandardVorlage(id));

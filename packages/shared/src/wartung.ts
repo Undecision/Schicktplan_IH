@@ -170,6 +170,10 @@ export interface WartungsereignisDetail extends WartungsereignisListItem {
   letzteEreignisse: WartungsereignisListItem[];
   offeneIhAuftraege: WartungsIhAuftrag[];
   aufgabenImZeitraum: WartungsAufgabe[];
+  /** Übergabeprotokolle zu diesem Ereignis (neueste zuerst). */
+  uebergaben: WartungsuebergabeView[];
+  /** Verteiler der Anlage (Vorschau für eine neue Übergabe). */
+  verteiler: { an: string[]; cc: string[] };
 }
 
 // --- Anlagen (E3, AP-AD-003) ----------------------------------------------------
@@ -221,3 +225,101 @@ export interface UpdateAnlageRequest {
 export interface SetzeAnlagePlaetzeRequest {
   technischerPlatzIds: string[];
 }
+
+// --- Wartungsübergabe (E11/E12, AP-WR-005…007) ----------------------------------
+
+/** Übergabe an die Instandhaltung (vor der Wartung). */
+export interface WartungsuebergabeDaten {
+  /** ISO-Zeitpunkt der Übergabe. */
+  zeitpunkt: string;
+  /** Produktion (übergibt die Anlage). */
+  uebergebenVon: string;
+  /** Instandhaltung (übernimmt die Anlage). */
+  uebernommenVon: string;
+  /** Freischaltung, Sicherungsmaßnahmen, Zustand bei Übergabe. */
+  sicherheit: string | null;
+  bemerkung: string | null;
+}
+
+/** Rückgabe an die Produktion (nach der Wartung). */
+export interface WartungsrueckgabeDaten {
+  zeitpunkt: string;
+  /** Instandhaltung (gibt zurück). */
+  zurueckgegebenVon: string;
+  /** Produktion (übernimmt). */
+  uebernommenVon: string;
+  durchgefuehrteArbeiten: string | null;
+  anlageFreigegeben: boolean;
+  bemerkung: string | null;
+}
+
+export interface WartungsuebergabeView {
+  id: string;
+  wartungsereignisId: string;
+  anlageId: string;
+  status: WartungsuebergabeStatusCode;
+  /** „Systemvorlage" oder Name der verwendeten Vorlage. */
+  vorlageName: string;
+  vorlageVersion: number | null;
+  uebergabe: WartungsuebergabeDaten | null;
+  rueckgabe: WartungsrueckgabeDaten | null;
+  /** Verteiler zum Zeitpunkt der Erstellung. */
+  empfaenger: { an: string[]; cc: string[] };
+  hatPdf: boolean;
+  hatSigniertesDokument: boolean;
+  erstelltAm: string;
+  aktualisiertAm: string;
+}
+
+export interface SpeichereUebergabeRequest {
+  uebergabe: WartungsuebergabeDaten;
+}
+
+export interface SpeichereRueckgabeRequest {
+  rueckgabe: WartungsrueckgabeDaten;
+}
+
+// --- Vorlagen (AP-AD-004) ---------------------------------------------------------
+
+export interface VorlageListItem {
+  id: string;
+  name: string;
+  version: number;
+  istStandard: boolean;
+  anlageId: string | null;
+  anlageKennung: string | null;
+  erstelltAm: string;
+  /** In der Vorlage verwendete Platzhalter. */
+  platzhalter: string[];
+}
+
+export interface CreateVorlageRequest {
+  name: string;
+  html: string;
+  istStandard?: boolean;
+}
+
+/** Platzhalter für Übergabe-Vorlagen ({{schluessel}}). */
+export const WARTUNGSUEBERGABE_PLATZHALTER: { schluessel: string; beschreibung: string }[] = [
+  { schluessel: "app.name", beschreibung: "Name der Anwendung" },
+  { schluessel: "protokoll.nummer", beschreibung: "Kurzkennung des Protokolls" },
+  { schluessel: "protokoll.erstellt_am", beschreibung: "Erstellungszeitpunkt" },
+  { schluessel: "protokoll.erstellt_von", beschreibung: "Ersteller" },
+  { schluessel: "anlage.kennung", beschreibung: "Anlagenkennung (z. B. 7181)" },
+  { schluessel: "anlage.bezeichnung", beschreibung: "Anlagenbezeichnung" },
+  { schluessel: "anlage.titel", beschreibung: "Kennung und Bezeichnung (ohne Dopplung)" },
+  { schluessel: "anlage.produktionsbereich", beschreibung: "Produktionsbereich" },
+  { schluessel: "anlage.plaetze", beschreibung: "Technische Plätze (Liste)" },
+  { schluessel: "ereignis.typ", beschreibung: "Wartung / geplante Reparatur / Stillstand" },
+  { schluessel: "ereignis.zeitraum", beschreibung: "Zeitraum laut Wochenplan" },
+  { schluessel: "ereignis.text", beschreibung: "Text aus dem Wochenplan" },
+  { schluessel: "aufgaben.tabelle", beschreibung: "Tabelle der Aufgaben im Zeitraum (HTML)" },
+  { schluessel: "aufgaben.anzahl", beschreibung: "Anzahl Aufgaben" },
+  { schluessel: "uebergabe.zeitpunkt", beschreibung: "Zeitpunkt der Übergabe" },
+  { schluessel: "uebergabe.uebergeben_von", beschreibung: "Übergeben von (Produktion)" },
+  { schluessel: "uebergabe.uebernommen_von", beschreibung: "Übernommen von (Instandhaltung)" },
+  { schluessel: "uebergabe.sicherheit", beschreibung: "Freischaltung / Sicherungsmaßnahmen" },
+  { schluessel: "uebergabe.bemerkung", beschreibung: "Bemerkung zur Übergabe" },
+  { schluessel: "verteiler.an", beschreibung: "Verteiler An" },
+  { schluessel: "verteiler.cc", beschreibung: "Verteiler CC" },
+];

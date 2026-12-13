@@ -18,6 +18,7 @@ import { RueckmeldungsuebersichtPage } from "@/features/arbeitsplan/rueckmeldung
 import { WartungPage } from "@/features/arbeitsplan/wartung-page";
 import { WartungDetailPage } from "@/features/arbeitsplan/wartung-detail-page";
 import { AnlagenPage } from "@/features/arbeitsplan/anlagen-page";
+import { VorlagenPage } from "@/features/arbeitsplan/vorlagen-page";
 import { LoginPage } from "@/features/auth/login-page";
 import { ProfilePage } from "@/features/auth/profile-page";
 import { RequireAuth, RequirePermissionRoute } from "@/features/auth/protected-route";
@@ -170,6 +171,18 @@ export const router = createBrowserRouter([
           </RequirePermissionRoute>
         ),
         handle: { title: "Anlagen", subtitle: "Plätze und Verteiler für die Wartungsübergabe" },
+      },
+      {
+        path: "arbeitsplan/wartung/vorlagen",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:admin">
+            <VorlagenPage />
+          </RequirePermissionRoute>
+        ),
+        handle: {
+          title: "Übergabe-Vorlagen",
+          subtitle: "Versionierte Vorlagen für das Übergabeprotokoll",
+        },
       },
       {
         path: "arbeitsplan/wartung/:id",

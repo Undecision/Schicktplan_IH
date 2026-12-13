@@ -27,6 +27,9 @@ import { WartungController } from "./wartung.controller";
 import { WartungService } from "./wartung.service";
 import { AnlagenController } from "./anlagen.controller";
 import { AnlagenService } from "./anlagen.service";
+import { VorlagenController, WartungsuebergabenController } from "./wartungsuebergaben.controller";
+import { WartungsuebergabenService } from "./wartungsuebergaben.service";
+import { VorlagenService } from "./vorlagen.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -50,6 +53,8 @@ import { AnlagenService } from "./anlagen.service";
     WochenplanController,
     WartungController,
     AnlagenController,
+    WartungsuebergabenController,
+    VorlagenController,
   ],
   providers: [
     IhAuftraegeService,
@@ -66,6 +71,8 @@ import { AnlagenService } from "./anlagen.service";
     WplImportService,
     WartungService,
     AnlagenService,
+    WartungsuebergabenService,
+    VorlagenService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })

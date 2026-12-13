@@ -83,6 +83,20 @@ export function formatZeitraum(beginn: string, ende: string): string {
   return `${TAG_KURZ.format(b)} ${UHR.format(b)} – ${TAG_KURZ.format(e)} ${UHR.format(e)}`;
 }
 
+const ZEITPUNKT = new Intl.DateTimeFormat("de-DE", {
+  timeZone: WERK,
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** „05.01.2027, 06:00" in Werkszeit. */
+export function formatWerkszeit(iso: string): string {
+  return ZEITPUNKT.format(new Date(iso));
+}
+
 /** „Di., 15.12.2026" in Werkszeit. */
 export function formatTag(iso: string): string {
   return TAG.format(new Date(iso));

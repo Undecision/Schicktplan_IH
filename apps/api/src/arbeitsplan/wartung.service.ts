@@ -12,6 +12,7 @@ import type {
 import { istOffenerStatus } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { werksDatum } from "./wpl-zeit";
+import { UEBERGABE_INCLUDE, alsUebergabeView } from "./wartungsuebergabe.mapper";
 
 const TAG_MS = 86_400_000;
 
@@ -143,14 +144,22 @@ export class WartungService {
       where: { id },
       include: {
         ...EREIGNIS_INCLUDE,
-        anlage: { select: { kennung: true, bezeichnung: true, produktionsbereich: true } },
+        anlage: {
+          select: {
+            kennung: true,
+            bezeichnung: true,
+            produktionsbereich: true,
+            empfaengerAn: true,
+            empfaengerCc: true,
+          },
+        },
       },
     });
     if (!e) throw new NotFoundException("Wartungsereignis nicht gefunden.");
 
     const platzIds = await this.platzIds(e.anlageId, e.beginn, e.ende);
     const bezug = this.auftragsBezug(e.anlageId, platzIds);
-    const [basis, plaetze, vorherige, offene, aufgaben] = await Promise.all([
+    const [basis, plaetze, vorherige, offene, aufgaben, uebergaben] = await Promise.all([
       this.listItem(e),
       this.prisma.technischerPlatz.findMany({
         where: { id: { in: platzIds } },
@@ -178,6 +187,11 @@ export class WartungService {
         },
       }),
       this.aufgabenImZeitraum(bezug, e.beginn, e.ende),
+      this.prisma.wartungsuebergabe.findMany({
+        where: { wartungsereignisId: e.id },
+        orderBy: { createdAt: "desc" },
+        include: UEBERGABE_INCLUDE,
+      }),
     ]);
 
     return {
@@ -193,6 +207,8 @@ export class WartungService {
         anzahlOffeneAufgaben: a.aufgaben.filter((x) => istOffenerStatus(x.status)).length,
       })),
       aufgabenImZeitraum: aufgaben,
+      uebergaben: uebergaben.map(alsUebergabeView),
+      verteiler: { an: e.anlage.empfaengerAn, cc: e.anlage.empfaengerCc },
     };
   }
 

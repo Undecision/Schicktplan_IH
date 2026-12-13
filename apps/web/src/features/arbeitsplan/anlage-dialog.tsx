@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Combobox } from "@/components/ui/combobox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useSpeichereAnlage, useTechnischePlaetzeAuswahl } from "./wartung-queries";
+import { useSpeichereAnlage, useTechnischePlaetzeAuswahl, useVorlagen } from "./wartung-queries";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -48,6 +48,8 @@ export function AnlageDialog({
   const [an, setAn] = useState("");
   const [cc, setCc] = useState("");
   const [aktiv, setAktiv] = useState(true);
+  const [vorlageId, setVorlageId] = useState("");
+  const { data: vorlagen } = useVorlagen(open);
   const [platzIds, setPlatzIds] = useState<string[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
 
@@ -60,6 +62,7 @@ export function AnlageDialog({
     setAn((anlage?.empfaengerAn ?? []).join("\n"));
     setCc((anlage?.empfaengerCc ?? []).join("\n"));
     setAktiv(anlage?.aktiv ?? true);
+    setVorlageId(anlage?.protokollVorlageId ?? "");
     setPlatzIds((anlage?.technischePlaetze ?? []).map((p) => p.id));
     setFehler(null);
     speichern.reset();
@@ -106,7 +109,7 @@ export function AnlageDialog({
         ? { neu: { kennung: kennung.trim(), ...felder }, platzIds }
         : {
             id: anlage!.id,
-            aenderung: { ...felder, aktiv },
+            aenderung: { ...felder, aktiv, protokollVorlageId: vorlageId || null },
             platzIds: plaetzeGeaendert ? platzIds : undefined,
           },
       { onSuccess: () => onOpenChange(false) },
@@ -223,6 +226,30 @@ export function AnlageDialog({
               />
             </div>
           </div>
+
+          {!neu && (
+            <div className="space-y-1.5">
+              <Label htmlFor="anl-vorlage">Protokollvorlage</Label>
+
+              <select
+                id="anl-vorlage"
+
+                value={vorlageId}
+
+                onChange={(e) => setVorlageId(e.target.value)}
+
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Standard (automatisch)</option>
+
+                {vorlagen?.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} – Version {v.version}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {!neu && (
             <label className="flex items-center gap-2 text-sm">

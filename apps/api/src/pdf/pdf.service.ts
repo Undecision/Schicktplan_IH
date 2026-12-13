@@ -29,7 +29,13 @@ export class PdfService {
     return this.browserPromise;
   }
 
-  async renderPdf(html: string): Promise<Buffer> {
+  /**
+   * Rendert HTML als A4-PDF.
+   * @param optionen.isoliert für nutzergepflegte Vorlagen: kein JavaScript und
+   *   keinerlei Netzwerkzugriff (nur eingebettete data:-Ressourcen) – verhindert,
+   *   dass Vorlagen vom Server aus interne Adressen abrufen (SSRF).
+   */
+  async renderPdf(html: string, optionen: { isoliert?: boolean } = {}): Promise<Buffer> {
     let browser: Browser;
     try {
       browser = await this.getBrowser();
@@ -40,13 +46,22 @@ export class PdfService {
       );
     }
 
-    const page = await browser.newPage();
+    const context = optionen.isoliert
+      ? await browser.newContext({ javaScriptEnabled: false })
+      : null;
+    const page = context ? await context.newPage() : await browser.newPage();
     try {
-      await page.setContent(html, { waitUntil: "networkidle" });
+      if (context) {
+        await page.route("**/*", (route) =>
+          route.request().url().startsWith("data:") ? route.continue() : route.abort(),
+        );
+      }
+      await page.setContent(html, { waitUntil: context ? "load" : "networkidle" });
       const pdf = await page.pdf({ format: "A4", printBackground: true });
       return Buffer.from(pdf);
     } finally {
       await page.close().catch(() => undefined);
+      await context?.close().catch(() => undefined);
     }
   }
 

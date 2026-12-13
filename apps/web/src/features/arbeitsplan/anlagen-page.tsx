@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Mail, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, FileText, Mail, Pencil, Plus } from "lucide-react";
 import type { AnlageListItem } from "@schichtbuch/shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,9 +23,16 @@ export function AnlagenPage() {
         >
           <ArrowLeft className="h-4 w-4" /> Wartung
         </Link>
-        <Button onClick={() => setNeu(true)}>
-          <Plus className="mr-2 h-4 w-4" /> Neue Anlage
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/arbeitsplan/wartung/vorlagen">
+              <FileText className="mr-2 h-4 w-4" /> Übergabe-Vorlagen
+            </Link>
+          </Button>
+          <Button onClick={() => setNeu(true)}>
+            <Plus className="mr-2 h-4 w-4" /> Neue Anlage
+          </Button>
+        </div>
       </div>
 
       <p className="text-sm text-muted-foreground">
