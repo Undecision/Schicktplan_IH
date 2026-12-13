@@ -25,6 +25,8 @@ import { WochenplanController } from "./wochenplan.controller";
 import { WplImportService } from "./wpl-import.service";
 import { WartungController } from "./wartung.controller";
 import { WartungService } from "./wartung.service";
+import { AnlagenController } from "./anlagen.controller";
+import { AnlagenService } from "./anlagen.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -47,6 +49,7 @@ import { WartungService } from "./wartung.service";
     ArbeitsplatzZuordnungController,
     WochenplanController,
     WartungController,
+    AnlagenController,
   ],
   providers: [
     IhAuftraegeService,
@@ -62,6 +65,7 @@ import { WartungService } from "./wartung.service";
     EasyFlowAnreicherungService,
     WplImportService,
     WartungService,
+    AnlagenService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })

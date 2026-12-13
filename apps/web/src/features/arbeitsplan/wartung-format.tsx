@@ -83,6 +83,11 @@ export function formatZeitraum(beginn: string, ende: string): string {
   return `${TAG_KURZ.format(b)} ${UHR.format(b)} – ${TAG_KURZ.format(e)} ${UHR.format(e)}`;
 }
 
+/** „Di., 15.12.2026" in Werkszeit. */
+export function formatTag(iso: string): string {
+  return TAG.format(new Date(iso));
+}
+
 /** „Mo 14.12." für Matrixköpfe (Datum YYYY-MM-DD, zeitzonenneutral). */
 export function formatMatrixTag(datum: string): { wochentag: string; datum: string } {
   const d = new Date(`${datum}T12:00:00`);

@@ -17,6 +17,7 @@ import { AuftragDetailPage } from "@/features/arbeitsplan/auftrag-detail-page";
 import { RueckmeldungsuebersichtPage } from "@/features/arbeitsplan/rueckmeldungsuebersicht-page";
 import { WartungPage } from "@/features/arbeitsplan/wartung-page";
 import { WartungDetailPage } from "@/features/arbeitsplan/wartung-detail-page";
+import { AnlagenPage } from "@/features/arbeitsplan/anlagen-page";
 import { LoginPage } from "@/features/auth/login-page";
 import { ProfilePage } from "@/features/auth/profile-page";
 import { RequireAuth, RequirePermissionRoute } from "@/features/auth/protected-route";
@@ -160,6 +161,15 @@ export const router = createBrowserRouter([
           </RequirePermissionRoute>
         ),
         handle: { title: "Wartung", subtitle: "Wochenplan und anstehende Wartungen" },
+      },
+      {
+        path: "arbeitsplan/wartung/anlagen",
+        element: (
+          <RequirePermissionRoute permission="arbeitsplan:admin">
+            <AnlagenPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Anlagen", subtitle: "Plätze und Verteiler für die Wartungsübergabe" },
       },
       {
         path: "arbeitsplan/wartung/:id",

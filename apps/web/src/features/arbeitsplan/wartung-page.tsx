@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardList, Upload } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ClipboardList, Factory, Upload } from "lucide-react";
 import type { WartungsereignisTypCode } from "@schichtbuch/shared";
 import { WARTUNGSEREIGNIS_TYP_LABELS, WARTUNGSUEBERGABE_STATUS_LABELS } from "@schichtbuch/shared";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { RequirePermission } from "@/features/auth/protected-route";
 import { cn } from "@/lib/utils";
-import { useWartungsereignisse } from "./wartung-queries";
+import { useAnlagen, useWartungsereignisse } from "./wartung-queries";
 import { EreignisTypBadge, formatZeitraum } from "./wartung-format";
 import { WochenplanMatrix } from "./wochenplan-matrix";
 import { WplImportDialog } from "./wpl-import-dialog";
@@ -35,11 +35,20 @@ export function WartungPage() {
             <TabsTrigger value="naechste">Nächste Wartungen</TabsTrigger>
             <TabsTrigger value="wochenplan">Wochenplan</TabsTrigger>
           </TabsList>
-          <RequirePermission permission="arbeitsplan:import:wpl">
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
-              <Upload className="mr-2 h-4 w-4" /> WPL-Import
-            </Button>
-          </RequirePermission>
+          <div className="flex flex-wrap items-center gap-2">
+            <RequirePermission permission="arbeitsplan:admin">
+              <Button variant="outline" asChild>
+                <Link to="/arbeitsplan/wartung/anlagen">
+                  <Factory className="mr-2 h-4 w-4" /> Anlagen
+                </Link>
+              </Button>
+            </RequirePermission>
+            <RequirePermission permission="arbeitsplan:import:wpl">
+              <Button variant="outline" onClick={() => setImportOpen(true)}>
+                <Upload className="mr-2 h-4 w-4" /> WPL-Import
+              </Button>
+            </RequirePermission>
+          </div>
         </div>
         <TabsContent value="naechste" className="mt-4">
           <NaechsteWartungen />
@@ -58,9 +67,16 @@ function NaechsteWartungen() {
   const [typen, setTypen] = useState<WartungsereignisTypCode[]>(["WARTUNG", "REPARATUR"]);
   const [mitEntfallenen, setMitEntfallenen] = useState(false);
   const [limit, setLimit] = useState(10);
+  const [anlageId, setAnlageId] = useState("");
+  const { data: anlagen } = useAnlagen();
   const filter = useMemo(
-    () => ({ typen, mitEntfallenen: mitEntfallenen || undefined, limit }),
-    [typen, mitEntfallenen, limit],
+    () => ({
+      typen,
+      mitEntfallenen: mitEntfallenen || undefined,
+      limit,
+      anlageId: anlageId || undefined,
+    }),
+    [typen, mitEntfallenen, limit, anlageId],
   );
   const { data, isLoading, isError, isFetching } = useWartungsereignisse(filter);
 
@@ -88,6 +104,19 @@ function NaechsteWartungen() {
             {WARTUNGSEREIGNIS_TYP_LABELS[t]}
           </button>
         ))}
+        <select
+          value={anlageId}
+          onChange={(ev) => setAnlageId(ev.target.value)}
+          aria-label="Anlage"
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+        >
+          <option value="">Alle Anlagen</option>
+          {anlagen?.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.kennung}
+            </option>
+          ))}
+        </select>
         <label className="ml-2 flex items-center gap-2 text-sm">
           <Switch checked={mitEntfallenen} onCheckedChange={setMitEntfallenen} />
           Entfallene anzeigen

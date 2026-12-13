@@ -171,3 +171,53 @@ export interface WartungsereignisDetail extends WartungsereignisListItem {
   offeneIhAuftraege: WartungsIhAuftrag[];
   aufgabenImZeitraum: WartungsAufgabe[];
 }
+
+// --- Anlagen (E3, AP-AD-003) ----------------------------------------------------
+
+export interface AnlagePlatz {
+  id: string;
+  code: string;
+  bezeichnung: string;
+}
+
+export interface AnlageListItem {
+  id: string;
+  kennung: string;
+  bezeichnung: string;
+  produktionsbereich: string | null;
+  /** Spaltenbezeichnung im Wochenplan (Matching beim Import). */
+  wplBezeichnung: string | null;
+  empfaengerAn: string[];
+  empfaengerCc: string[];
+  aktiv: boolean;
+  protokollVorlageId: string | null;
+  protokollVorlageName: string | null;
+  /** Aktuell gültige Platzzuordnung. */
+  technischePlaetze: AnlagePlatz[];
+  /** Nächstes anstehendes Wartungs-/Reparaturereignis. */
+  naechstesEreignis: { id: string; typ: WartungsereignisTypCode; beginn: string } | null;
+}
+
+export interface CreateAnlageRequest {
+  kennung: string;
+  bezeichnung: string;
+  produktionsbereich?: string | null;
+  wplBezeichnung?: string | null;
+  empfaengerAn?: string[];
+  empfaengerCc?: string[];
+}
+
+export interface UpdateAnlageRequest {
+  bezeichnung?: string;
+  produktionsbereich?: string | null;
+  wplBezeichnung?: string | null;
+  empfaengerAn?: string[];
+  empfaengerCc?: string[];
+  aktiv?: boolean;
+  protokollVorlageId?: string | null;
+}
+
+/** Setzt die aktuell gültigen Plätze; Änderungen werden historisiert (E3). */
+export interface SetzeAnlagePlaetzeRequest {
+  technischerPlatzIds: string[];
+}
