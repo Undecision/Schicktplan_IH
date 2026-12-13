@@ -20,6 +20,7 @@ type SeedPrisma = Pick<
   | "schichtDefinition"
   | "user"
   | "userRole"
+  | "sapArbeitsplatzZuordnung"
 >;
 
 export type PasswordHasher = (plain: string) => Promise<string>;
@@ -118,6 +119,18 @@ const DEFAULT_FACHBEREICHE = [
   "Palettierung",
   "Logistik",
 ];
+/**
+ * SAP-Arbeitsplatz → Gewerk (Instandhaltungs-Disziplin, VerArbPl). Präfix der
+ * ersten beiden Segmente; „TS-EL" deckt alle „TS-EL-…" ab. Startwerte – in der
+ * Oberfläche (Planung → Arbeitsplatz-Zuordnung) anpass- und erweiterbar.
+ */
+const SAP_ARBEITSPLATZ_GEWERK: { arbeitsplatz: string; gewerk: string }[] = [
+  { arbeitsplatz: "TS-EL", gewerk: "E-Technik" },
+  { arbeitsplatz: "TS-ME", gewerk: "Mechanik" },
+  { arbeitsplatz: "TS-FM", gewerk: "Infrastruktur" },
+  { arbeitsplatz: "TS-AV", gewerk: "Arbeitsvorbereitung" },
+];
+
 const DEFAULT_SCHLAGWOERTER = [
   "Pneumatik",
   "Hydraulik",
@@ -236,6 +249,33 @@ async function seedStammdaten(prisma: SeedPrisma) {
       create: schicht,
       update: {},
     });
+  }
+  await seedArbeitsplatzZuordnung(prisma);
+}
+
+/**
+ * Legt die Gewerke der Disziplinen an und ordnet die SAP-Arbeitsplätze zu.
+ * Eine bereits (manuell) gesetzte Gewerk-Zuordnung wird NICHT überschrieben.
+ */
+async function seedArbeitsplatzZuordnung(prisma: SeedPrisma) {
+  for (const { arbeitsplatz, gewerk } of SAP_ARBEITSPLATZ_GEWERK) {
+    const g = await prisma.gewerk.upsert({
+      where: { name: gewerk },
+      create: { name: gewerk },
+      update: {},
+    });
+    const vorhanden = await prisma.sapArbeitsplatzZuordnung.findUnique({
+      where: { arbeitsplatz },
+      select: { gewerkId: true },
+    });
+    if (!vorhanden) {
+      await prisma.sapArbeitsplatzZuordnung.create({ data: { arbeitsplatz, gewerkId: g.id } });
+    } else if (!vorhanden.gewerkId) {
+      await prisma.sapArbeitsplatzZuordnung.update({
+        where: { arbeitsplatz },
+        data: { gewerkId: g.id },
+      });
+    }
   }
 }
 

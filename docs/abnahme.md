@@ -126,7 +126,9 @@ Einlesen der SAP-„Dynamischen Listenausgabe" (pipe-/strichgetrenntes Textforma
   E20/U09) werden Fachbereich und Gewerk automatisch zugeordnet (längstes
   passendes Präfix, z. B. deckt „TS-EL" alle „TS-EL-…" ab); die Tabelle füllt
   sich beim Import automatisch mit den vorkommenden Arbeitsplätzen und ist in der
-  Planung pflegbar (inkl. manuellem Ergänzen von Codes).
+  Planung pflegbar (inkl. manuellem Ergänzen von Codes). Als Startwerte sind die
+  Disziplinen vorgeseedet: TS-EL→E-Technik, TS-ME→Mechanik, TS-FM→Infrastruktur,
+  TS-AV→Arbeitsvorbereitung (als Gewerke; manuelle Änderungen bleiben erhalten).
 
 Offen: WPL-Import (U02), zeitgesteuerter Import-Pfad (U12).
 
