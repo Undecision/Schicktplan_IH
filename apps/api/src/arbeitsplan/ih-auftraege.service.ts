@@ -42,6 +42,10 @@ export class IhAuftraegeService {
         { sapAuftragsnummer: { contains: q, mode: "insensitive" } },
         { kurztext: { contains: q, mode: "insensitive" } },
         { easyFlowTag: { contains: q, mode: "insensitive" } },
+        { technischerPlatzCodeRoh: { contains: q, mode: "insensitive" } },
+        { produktionsbereich: { contains: q, mode: "insensitive" } },
+        { technischerPlatz: { code: { contains: q, mode: "insensitive" } } },
+        { technischerPlatz: { bezeichnung: { contains: q, mode: "insensitive" } } },
       ];
     }
     if (typeof filter.offen === "boolean") where.offen = filter.offen;

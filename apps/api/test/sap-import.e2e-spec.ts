@@ -146,18 +146,23 @@ describe("Arbeitsplan – SAP-Import (e2e)", () => {
     expect(Number(offen?.kostenGesamt)).toBeCloseTo(100);
   });
 
-  it("übernimmt SAP-Priorität + VerArbPl und ordnet Fachbereich/Gewerk per Tabelle zu", async () => {
-    // Zuordnung „TS-EL" → Fachbereich + Gewerk anlegen.
+  it("übernimmt Prio/VerArbPl, Fachbereich aus techn. Platz und Gewerk aus Zuordnung", async () => {
     const fb = await prisma.fachbereich.create({ data: { name: `SAP-FB-${RUN}` } });
     const gw = await prisma.gewerk.create({ data: { name: `SAP-GW-${RUN}` } });
+    // Fachbereich am technischen Platz pflegen (wie in der Verwaltung).
+    await prisma.technischerPlatz.update({
+      where: { id: platzId },
+      data: { fachbereichId: fb.id },
+    });
+    // Arbeitsplatz-Zuordnung „TS-EL" → nur Gewerk.
     await prisma.sapArbeitsplatzZuordnung.upsert({
       where: { arbeitsplatz: "TS-EL" },
-      create: { arbeitsplatz: "TS-EL", fachbereichId: fb.id, gewerkId: gw.id },
-      update: { fachbereichId: fb.id, gewerkId: gw.id },
+      create: { arbeitsplatz: "TS-EL", gewerkId: gw.id },
+      update: { gewerkId: gw.id, fachbereichId: null },
     });
 
     const auftrag = `300${RUN}`;
-    // VerArbPl „TS-EL-BG" (Zeile-Template nutzt TS-EL); Prio „1".
+    // VerArbPl „TS-EL" (Zeile-Template); Prio „1".
     const inhalt = [...KOPF, zeile(auftrag, "DSP: Test", "FREI ABRV", platzCode, "5,00", "1")].join(
       "\n",
     );
@@ -167,11 +172,12 @@ describe("Arbeitsplan – SAP-Import (e2e)", () => {
     const row = await prisma.ihAuftrag.findUnique({ where: { sapAuftragsnummer: auftrag } });
     expect(row?.sapPrioritaet).toBe("KRITISCH"); // P=1
     expect(row?.verantwArbeitsplatz).toBe("TS-EL");
-    expect(row?.fachbereichId).toBe(fb.id); // per Zuordnung
-    expect(row?.gewerkId).toBe(gw.id);
+    expect(row?.fachbereichId).toBe(fb.id); // aus technischem Platz
+    expect(row?.gewerkId).toBe(gw.id); // aus Arbeitsplatz-Zuordnung
 
     await prisma.ihAuftrag.delete({ where: { sapAuftragsnummer: auftrag } });
     await prisma.sapArbeitsplatzZuordnung.deleteMany({ where: { arbeitsplatz: "TS-EL" } });
+    await prisma.technischerPlatz.update({ where: { id: platzId }, data: { fachbereichId: null } });
     await prisma.gewerk.delete({ where: { id: gw.id } });
     await prisma.fachbereich.delete({ where: { id: fb.id } });
   });

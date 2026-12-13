@@ -8,10 +8,7 @@ import {
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseSapExport, type SapAuftragZeile } from "./sap-import.parser";
-import {
-  ArbeitsplatzZuordnungService,
-  type ZuordnungTreffer,
-} from "./arbeitsplatz-zuordnung.service";
+import { ArbeitsplatzZuordnungService } from "./arbeitsplatz-zuordnung.service";
 
 /**
  * SAP-Import (E7, U01): liest die „Dynamische Listenausgabe" ein und führt pro
@@ -41,16 +38,21 @@ export class SapImportService {
     const platzCodes = [
       ...new Set(zeilen.map((z) => z.technischerPlatzCodeRoh).filter((c): c is string => !!c)),
     ];
+    // Pro technischem Platz auch den (in der Verwaltung gepflegten) Fachbereich
+    // laden – der Fachbereich eines IH-Auftrags ergibt sich aus dem Platz (E3).
     const plaetze = platzCodes.length
       ? await this.prisma.technischerPlatz.findMany({
           where: { code: { in: platzCodes }, deletedAt: null },
-          select: { id: true, code: true },
+          select: { id: true, code: true, fachbereichId: true },
         })
       : [];
-    const platzNachCode = new Map(plaetze.map((p) => [p.code, p.id]));
+    const platzNachCode = new Map(
+      plaetze.map((p) => [p.code, { id: p.id, fachbereichId: p.fachbereichId }]),
+    );
 
     // Arbeitsplatz-Zuordnung (E20/U09): Tabelle mit vorkommenden Codes auffüllen
-    // und Auflöser (Fachbereich/Gewerk, längstes Präfix) laden.
+    // und Auflöser (nur Gewerk, längstes Präfix) laden. Der Fachbereich kommt
+    // ausschließlich aus dem technischen Platz.
     const arbeitsplatzCodes = [
       ...new Set(zeilen.map((z) => z.verantwortlicherArbeitsplatz).filter((c): c is string => !!c)),
     ];
@@ -70,10 +72,12 @@ export class SapImportService {
       const erstmalig = !gesehen.has(zeile.sapAuftragsnummer);
       gesehen.add(zeile.sapAuftragsnummer);
       try {
+        const platz = platzNachCode.get(zeile.technischerPlatzCodeRoh ?? "") ?? null;
         const neu = await this.upsertAuftrag(
           zeile,
-          platzNachCode.get(zeile.technischerPlatzCodeRoh ?? "") ?? null,
-          aufloesen(zeile.verantwortlicherArbeitsplatz),
+          platz?.id ?? null,
+          platz?.fachbereichId ?? null,
+          aufloesen(zeile.verantwortlicherArbeitsplatz).gewerkId,
         );
         if (erstmalig) {
           if (neu) anzahlNeu++;
@@ -137,7 +141,8 @@ export class SapImportService {
   private async upsertAuftrag(
     zeile: SapAuftragZeile,
     technischerPlatzId: string | null,
-    treffer: ZuordnungTreffer,
+    fachbereichId: string | null,
+    gewerkId: string | null,
   ): Promise<boolean> {
     const vorhanden = await this.prisma.ihAuftrag.findUnique({
       where: { sapAuftragsnummer: zeile.sapAuftragsnummer },
@@ -159,11 +164,12 @@ export class SapImportService {
       verantwArbeitsplatz: zeile.verantwortlicherArbeitsplatz,
     };
 
-    // Fachbereich/Gewerk nur setzen, wenn eine Zuordnung greift – sonst beim
-    // Update eine manuell gepflegte Zuordnung NICHT überschreiben.
+    // Fachbereich (aus techn. Platz) bzw. Gewerk (aus Arbeitsplatz-Zuordnung)
+    // nur setzen, wenn ermittelbar – damit beim Update eine manuell gepflegte
+    // Zuordnung nicht durch null überschrieben wird.
     const zuordnungsFelder: { fachbereichId?: string; gewerkId?: string } = {};
-    if (treffer.fachbereichId) zuordnungsFelder.fachbereichId = treffer.fachbereichId;
-    if (treffer.gewerkId) zuordnungsFelder.gewerkId = treffer.gewerkId;
+    if (fachbereichId) zuordnungsFelder.fachbereichId = fachbereichId;
+    if (gewerkId) zuordnungsFelder.gewerkId = gewerkId;
 
     if (vorhanden) {
       // langtextLokal/langtextQuelle bewusst NICHT im Update (AP-IH-002).

@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import {
   useCreateZuordnung,
-  useFachbereiche,
   useGewerke,
   useUpdateZuordnung,
   useZuordnungen,
@@ -31,16 +30,11 @@ export function ArbeitsplatzZuordnungDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const zuordnungen = useZuordnungen();
-  const fachbereiche = useFachbereiche();
   const gewerke = useGewerke();
   const update = useUpdateZuordnung();
   const create = useCreateZuordnung();
   const [neuerCode, setNeuerCode] = useState("");
 
-  const fbOptionen = useMemo(
-    () => (fachbereiche.data ?? []).map((f) => ({ value: f.id, label: f.name })),
-    [fachbereiche.data],
-  );
   const gwOptionen = useMemo(
     () => (gewerke.data ?? []).map((g) => ({ value: g.id, label: g.name })),
     [gewerke.data],
@@ -60,32 +54,22 @@ export function ArbeitsplatzZuordnungDialog({
         </DialogHeader>
 
         <p className="text-sm text-muted-foreground">
-          Jedem SAP-Arbeitsplatz (VerArbPl) kann ein Fachbereich und ein Gewerk zugeordnet werden.
-          Beim Import gewinnt die spezifischste (längste) Übereinstimmung – z. B. deckt „TS-EL" alle
-          „TS-EL-…" ab.
+          Jedem SAP-Arbeitsplatz (VerArbPl) wird ein Gewerk zugeordnet. Beim Import gewinnt die
+          spezifischste (längste) Übereinstimmung – z. B. deckt „TS-EL" alle „TS-EL-…" ab. Der
+          Fachbereich ergibt sich dagegen aus dem technischen Platz (Verwaltung).
         </p>
 
         <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
-          <div className="grid grid-cols-[8rem_1fr_1fr] gap-2 text-xs font-semibold text-muted-foreground">
+          <div className="grid grid-cols-[10rem_1fr] gap-2 text-xs font-semibold text-muted-foreground">
             <span>Arbeitsplatz</span>
-            <span>Fachbereich</span>
             <span>Gewerk</span>
           </div>
           {zuordnungen.isLoading && <p className="text-sm text-muted-foreground">Lädt…</p>}
           {(zuordnungen.data ?? []).map((z) => (
-            <div key={z.id} className="grid grid-cols-[8rem_1fr_1fr] items-center gap-2">
+            <div key={z.id} className="grid grid-cols-[10rem_1fr] items-center gap-2">
               <span className="truncate font-mono text-sm" title={z.arbeitsplatz}>
                 {z.arbeitsplatz}
               </span>
-              <Combobox
-                value={z.fachbereichId ?? ""}
-                onChange={(fachbereichId) =>
-                  update.mutate({ id: z.id, payload: { fachbereichId: fachbereichId || null } })
-                }
-                options={fbOptionen}
-                placeholder="–"
-                emptyOption="– kein –"
-              />
               <Combobox
                 value={z.gewerkId ?? ""}
                 onChange={(gewerkId) =>
