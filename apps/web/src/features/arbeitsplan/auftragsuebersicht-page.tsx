@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Search, Upload } from "lucide-react";
 import type { IhAuftragFilter } from "@schichtbuch/shared";
 import {
   Table,
@@ -17,6 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { RequirePermission } from "@/features/auth/protected-route";
 import { useIhAuftraege } from "./planung-queries";
 import { IhAuftragFormDialog } from "./ih-auftrag-form-dialog";
+import { SapImportDialog } from "./sap-import-dialog";
 import { formatDatum } from "./format";
 
 export function AuftragsuebersichtPage() {
@@ -26,6 +27,7 @@ export function AuftragsuebersichtPage() {
   const [nurKonflikt, setNurKonflikt] = useState(false);
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     const h = setTimeout(() => setSuche(suchInput.trim()), 300);
@@ -69,11 +71,18 @@ export function AuftragsuebersichtPage() {
             Nur Konflikte
           </label>
         </div>
-        <RequirePermission permission="arbeitsplan:import:sap">
-          <Button onClick={() => setFormOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Neuer IH-Auftrag
-          </Button>
-        </RequirePermission>
+        <div className="flex items-center gap-2">
+          <RequirePermission permission="arbeitsplan:import:sap">
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" /> SAP-Import
+            </Button>
+          </RequirePermission>
+          <RequirePermission permission="arbeitsplan:import:sap">
+            <Button onClick={() => setFormOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" /> Neuer IH-Auftrag
+            </Button>
+          </RequirePermission>
+        </div>
       </div>
 
       {isLoading && <p className="text-muted-foreground">Lädt…</p>}
@@ -166,6 +175,7 @@ export function AuftragsuebersichtPage() {
       )}
 
       <IhAuftragFormDialog open={formOpen} onOpenChange={setFormOpen} />
+      <SapImportDialog open={importOpen} onOpenChange={setImportOpen} />
     </div>
   );
 }

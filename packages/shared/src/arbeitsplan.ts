@@ -258,3 +258,43 @@ export interface ZeitbuchungExportFilter {
 
 export type ArbeitsplanExportTyp = "planung" | "rueckmeldungen" | "zeitbuchungen";
 export type ArbeitsplanExportFormat = "xlsx" | "pdf";
+
+// --- SAP-Import (E7, U01) ----------------------------------------------------
+
+export type ImportErgebnisStatus = "ERFOLG" | "TEILWEISE" | "FEHLER";
+
+export interface SapImportFehler {
+  /** Zeilennummer in der Quelldatei (1-basiert). */
+  zeile: number;
+  sapAuftragsnummer?: string;
+  meldung: string;
+}
+
+/** Ergebnis eines SAP-Importlaufs (Rückgabe an den Client + Protokoll). */
+export interface SapImportErgebnis {
+  protokollId: string;
+  dateiname: string | null;
+  gestartetAm: string;
+  beendetAm: string | null;
+  anzahlNeu: number;
+  anzahlAktualisiert: number;
+  anzahlFehler: number;
+  /** Zeilen ohne verwertbaren Auftrag (Kopf-/Summen-/Trennzeilen). */
+  anzahlUebersprungen: number;
+  ergebnis: ImportErgebnisStatus;
+  fehler: SapImportFehler[];
+}
+
+export interface ImportProtokollListItem {
+  id: string;
+  art: "SAP" | "WPL";
+  ausloeser: "MANUELL" | "ZEITPLAN";
+  dateiname: string | null;
+  benutzerName: string | null;
+  gestartetAm: string;
+  beendetAm: string | null;
+  anzahlNeu: number;
+  anzahlAktualisiert: number;
+  anzahlFehler: number;
+  ergebnis: ImportErgebnisStatus | null;
+}

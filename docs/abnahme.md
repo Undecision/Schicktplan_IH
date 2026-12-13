@@ -99,6 +99,27 @@ werden in dieser Phase manuell angelegt.
   und persönliche Einstellungen (E5). Noch ohne Services/Import – das eigentliche
   WPL-Einlesen und die Übergabe-Erstellung folgen mit den Mustern U02/U04.
 
+## Modul „Arbeitsplan" – SAP-Import (E7, U01)
+
+Einlesen der SAP-„Dynamischen Listenausgabe" (pipe-/strichgetrenntes Textformat).
+
+- **Parser** `apps/api/src/arbeitsplan/sap-import.parser.ts` (+ Unit-Tests
+  `…parser.spec.ts`): verwertet nur echte Auftragszeilen (9-stellige Nummer),
+  überspringt Kopf-/Trenn-/Summenzeilen, parst deutsche Datums-/Zahlenformate,
+  extrahiert die 6-stellige EasyFlow-TAG aus dem Kurztext und erkennt den
+  SAP-Abschluss über „TABG" (technisch abgeschlossen).
+- **Import** `sap-import.service.ts`: Upsert über die SAP-Auftragsnummer;
+  der lokale Langtext (langtextLokal/-quelle) wird NIE überschrieben (AP-IH-002);
+  „TABG" setzt `sapAbgeschlossen` (E14-Sperre); jeder Lauf wird als
+  Import-Protokoll festgehalten. Integrationstest `test/sap-import.e2e-spec.ts`
+  (Neuanlage, TAG, Platz-Matching, Update ohne Langtext-Überschreibung, Protokoll).
+- **Endpunkte**: `POST /arbeitsplan/import/sap` (Datei-Upload, Berechtigung
+  `arbeitsplan:import:sap`), `GET /arbeitsplan/import/protokolle`.
+- **Frontend**: „SAP-Import" in der Planung (Datei-Upload, Ergebnisanzeige
+  neu/aktualisiert/Fehler/übersprungen, letzte Läufe).
+
+Offen: WPL-Import (U02), zeitgesteuerter Import-Pfad (U12).
+
 Die vollständige Tabelle AT-37–65 (Entscheidungsprotokoll) wird mit den jeweiligen
 Phasen ergänzt (U11).
 

@@ -13,7 +13,9 @@ import {
   fetchFachbereiche,
   fetchIhAuftrag,
   fetchIhAuftraege,
+  fetchImportProtokolle,
   fetchRueckmeldungsUebersicht,
+  importSap,
   markiereSapAbgeschlossen,
 } from "./planung-api";
 
@@ -69,6 +71,21 @@ export function useCreateAufgabe() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateAufgabeRequest) => createAufgabe(payload),
+    onSuccess: () => invalidate(queryClient),
+  });
+}
+
+export function useImportProtokolle() {
+  return useQuery({
+    queryKey: [...PLANUNG_KEY, "import-protokolle"],
+    queryFn: fetchImportProtokolle,
+  });
+}
+
+export function useImportSap() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => importSap(file),
     onSuccess: () => invalidate(queryClient),
   });
 }

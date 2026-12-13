@@ -6,9 +6,11 @@ import type {
   DuplizierenAufgabeRequest,
   IhAuftragFilter,
   IhAuftragListItem,
+  ImportProtokollListItem,
   Paginated,
   RueckmeldungFilter,
   RueckmeldungUebersichtItem,
+  SapImportErgebnis,
 } from "@schichtbuch/shared";
 import { apiClient } from "@/lib/api-client";
 import type { AufgabeView, IhAuftragDetail, Referenz } from "./types";
@@ -59,6 +61,20 @@ export async function fetchRueckmeldungsUebersicht(
     "/arbeitsplan/rueckmeldungen",
     { params: filter },
   );
+  return data;
+}
+
+export async function importSap(file: File): Promise<SapImportErgebnis> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await apiClient.post<SapImportErgebnis>("/arbeitsplan/import/sap", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function fetchImportProtokolle(): Promise<ImportProtokollListItem[]> {
+  const { data } = await apiClient.get<ImportProtokollListItem[]>("/arbeitsplan/import/protokolle");
   return data;
 }
 

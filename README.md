@@ -122,6 +122,10 @@ Grundlage: `docs/pflichtenheft-arbeitsplan.md` (V0.2).
 - **Anhänge (U14)** – Datei-Uploads an Aufgaben und Rückmeldungen (Bilder/PDF/
   Office/TXT/Video, Vorschau, Download), MinIO-Speicher + Virenscan-Hook
   wiederverwendet; eigene Tabelle mit Ziel-CHECK (Aufgabe ODER Rückmeldung)
+- **SAP-Import (E7, U01)** – Einlesen der SAP-„Dynamischen Listenausgabe"
+  (Textformat): Upsert über die SAP-Auftragsnummer, automatische TAG-Extraktion
+  aus dem Kurztext, TABG ⇒ „SAP abgeschlossen" (E14), Schutz des lokalen
+  Langtexts, Import-Protokoll je Lauf; Frontend-Upload in der Planung
 - **Phase 4 (Wartung) – Fundament vorbereitet:** Datenmodell + Migration für
   Anlagen (E3), Wartungsereignisse (E16), Wochenplan-Versionierung (E18:
   `wpl_importe`/`wpl_zellen`), Vorlagen + Wartungsübergaben (E11), Import-

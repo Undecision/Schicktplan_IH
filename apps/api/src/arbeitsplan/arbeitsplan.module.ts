@@ -15,6 +15,8 @@ import { ArbeitsplanExportService } from "./arbeitsplan-export.service";
 import { ArbeitsplanAnhaengeController } from "./arbeitsplan-anhaenge.controller";
 import { ArbeitsplanAnhaengeService } from "./arbeitsplan-anhaenge.service";
 import { VirusScanService } from "../anhaenge/virus-scan.service";
+import { SapImportController } from "./sap-import.controller";
+import { SapImportService } from "./sap-import.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -33,6 +35,7 @@ import { VirusScanService } from "../anhaenge/virus-scan.service";
     RueckmeldungenController,
     ExportController,
     ArbeitsplanAnhaengeController,
+    SapImportController,
   ],
   providers: [
     IhAuftraegeService,
@@ -43,6 +46,7 @@ import { VirusScanService } from "../anhaenge/virus-scan.service";
     ArbeitsplanExportService,
     ArbeitsplanAnhaengeService,
     VirusScanService,
+    SapImportService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })
