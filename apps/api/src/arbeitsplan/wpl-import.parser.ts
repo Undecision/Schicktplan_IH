@@ -27,9 +27,18 @@ export interface WplZelleRoh {
   zeile: number;
 }
 
+/** Anwesende Schichtgruppe (z. B. „A") je Datum und Schicht. */
+export interface WplSchichtgruppe {
+  datum: string;
+  schicht: WplSchichtCode;
+  gruppe: string;
+}
+
 export interface WplParseErgebnis {
+  /** In der Spaltenfolge des WPL (Index = Anzeigereihenfolge). */
   anlagen: WplAnlagenSpalte[];
   zellen: WplZelleRoh[];
+  schichtgruppen: WplSchichtgruppe[];
   anzahlSchichten: number;
   zeitraumVon: string | null;
   zeitraumBis: string | null;
@@ -60,6 +69,7 @@ export function parseWpl(zeilen: Zellwert[][]): WplParseErgebnis {
   const warnungen: WplImportMeldung[] = [];
   const leer: WplParseErgebnis = {
     anlagen: [],
+    schichtgruppen: [],
     zellen: [],
     anzahlSchichten: 0,
     zeitraumVon: null,
@@ -92,6 +102,10 @@ export function parseWpl(zeilen: Zellwert[][]): WplParseErgebnis {
     .map((v, i) => (STATUS_MARKER.test(text(v)) ? i : -1))
     .filter((i) => i >= 0);
   const anmerkungSpalte = kopf.findIndex((v) => /^anmerkung/i.test(text(v)));
+  // Schichtgruppe (A/B/C/D): Überschrift „shift" bzw. „Schicht(gruppe)"; optional.
+  const gruppenSpalte = kopf.findIndex((v) =>
+    /^(shift|schicht|schichtgruppe|gruppe)$/i.test(text(v)),
+  );
 
   // 2) Anlagenblöcke
   const bloecke: WplAnlagenSpalte[] = [];
@@ -134,6 +148,7 @@ export function parseWpl(zeilen: Zellwert[][]): WplParseErgebnis {
   const unbekannt = new Map<string, number>();
   const gesehen = new Set<string>();
   let anzahlSchichten = 0;
+  const gruppen = new Map<string, WplSchichtgruppe>();
   let von: string | null = null;
   let bis: string | null = null;
 
@@ -155,6 +170,12 @@ export function parseWpl(zeilen: Zellwert[][]): WplParseErgebnis {
       anzahlSchichten++;
     }
     gesehen.add(schluessel);
+    if (gruppenSpalte >= 0) {
+      const gruppe = text(z[gruppenSpalte]).toUpperCase();
+      if (/^[A-Z]{1,3}$/.test(gruppe)) {
+        gruppen.set(schluessel, { datum, schicht: schicht as WplSchichtCode, gruppe });
+      }
+    }
     if (!von || datum < von) von = datum;
     if (!bis || datum > bis) bis = datum;
 
@@ -196,6 +217,7 @@ export function parseWpl(zeilen: Zellwert[][]): WplParseErgebnis {
   return {
     anlagen,
     zellen: zellen.filter((x) => anlagenNamen.has(x.anlage)),
+    schichtgruppen: [...gruppen.values()],
     anzahlSchichten,
     zeitraumVon: von,
     zeitraumBis: bis,

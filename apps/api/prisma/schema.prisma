@@ -235,6 +235,7 @@ model SchichtDefinition {
   aufgaben           Aufgabe[]
   zielRueckmeldungen Rueckmeldung[]       @relation("RueckmeldungZielschicht")
   wplZellen          WplZelle[]
+  wplBesetzungen     WplSchichtbesetzung[]
 
   @@map("schicht_definitionen")
 }
@@ -861,6 +862,8 @@ model Anlage {
   produktionsbereich String?
   /// Bezeichnung in der Wochenplan-Quelle (Matching, U02).
   wplBezeichnung     String?
+  /// Anzeigereihenfolge (beim ersten WPL-Import aus der Spaltenfolge, danach änderbar).
+  sortierung         Int?
   empfaengerAn       String[]
   empfaengerCc       String[]
   protokollVorlageId String?  @db.Uuid
@@ -903,6 +906,21 @@ model AnlageTechnischerPlatz {
 
 /// Wartungsereignis (E16): zusammengefasste, unmittelbar aufeinanderfolgende
 /// W-/R-Schichten einer Anlage (auch über Mitternacht) mit eigener ID.
+/// Anwesende Schichtgruppe (A/B/C/D) je Datum und Schicht laut WPL-Version.
+model WplSchichtbesetzung {
+  id          String   @id @default(uuid()) @db.Uuid
+  wplImportId String   @db.Uuid
+  datum       DateTime @db.Date
+  schichtId   String   @db.Uuid
+  gruppe      String
+
+  wplImport WplImport         @relation(fields: [wplImportId], references: [id], onDelete: Cascade)
+  schicht   SchichtDefinition @relation(fields: [schichtId], references: [id])
+
+  @@unique([wplImportId, datum, schichtId])
+  @@map("wpl_schichtbesetzungen")
+}
+
 model Wartungsereignis {
   id       String              @id @default(uuid()) @db.Uuid
   anlageId String              @db.Uuid
@@ -937,6 +955,7 @@ model WplImport {
 
   importProtokoll ImportProtokoll? @relation(fields: [importProtokollId], references: [id])
   zellen          WplZelle[]
+  besetzungen     WplSchichtbesetzung[]
 
   createdAt DateTime @default(now())
 

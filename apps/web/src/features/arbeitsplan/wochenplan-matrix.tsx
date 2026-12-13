@@ -36,6 +36,8 @@ export function WochenplanMatrix() {
 
   const zelle = (zellen: WochenplanMatrixZelle[], tag: string, s: WplSchichtCode) =>
     zellen.find((z) => z.datum === tag && z.schicht === s);
+  const gruppe = (tag: string, s: WplSchichtCode) =>
+    data?.besetzung.find((b) => b.datum === tag && b.schicht === s)?.gruppe;
 
   const oeffnen = (z: WochenplanMatrixZelle | undefined) => {
     if (z?.ereignisId) navigate(`/arbeitsplan/wartung/${z.ereignisId}`);
@@ -141,8 +143,14 @@ export function WochenplanMatrix() {
                           "border-b border-border px-0.5 py-0.5 text-center font-normal text-muted-foreground",
                           s === "F" && "border-l",
                         )}
+                        title={gruppe(t, s) ? `Anwesend: Schicht ${gruppe(t, s)}` : undefined}
                       >
-                        {s}
+                        <div>{s}</div>
+                        {gruppe(t, s) && (
+                          <div className="text-[10px] font-semibold text-foreground">
+                            {gruppe(t, s)}
+                          </div>
+                        )}
                       </th>
                     )),
                   )}
@@ -251,7 +259,14 @@ export function WochenplanMatrix() {
                             z ? WPL_STATUS_KLASSEN[z.status] : "bg-muted/40 text-muted-foreground",
                           )}
                         >
-                          <span className="w-12 shrink-0 text-xs">{SCHICHT_NAMEN[s]}</span>
+                          <span className="w-16 shrink-0 text-xs">
+                            {SCHICHT_NAMEN[s]}
+                            {gruppe(mobilTag, s) && (
+                              <span className="block font-semibold">
+                                Schicht {gruppe(mobilTag, s)}
+                              </span>
+                            )}
+                          </span>
                           <span className="font-bold">{z?.status ?? "–"}</span>
                           <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
                             {z ? (z.text ?? WPL_STATUS_LABELS[z.status]) : ""}

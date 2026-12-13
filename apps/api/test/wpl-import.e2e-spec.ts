@@ -45,6 +45,7 @@ describe("Arbeitsplan – WPL-Import (e2e)", () => {
       ["F", "S", "N"].forEach((schicht, s) => {
         ws.getCell(zeile, 4).value = schicht;
         ws.getCell(zeile, 5).value = serial(tag);
+        ws.getCell(zeile, 6).value = ["A", "B", "C"][(t + s) % 3]; // Schichtgruppe
         namen.forEach((n, i) => {
           const zelle = plan[n]![t]![s];
           if (!zelle) return;
@@ -135,6 +136,15 @@ describe("Arbeitsplan – WPL-Import (e2e)", () => {
     expect(r.anzahlSchichten).toBe(9);
     expect(r.anzahlZellen).toBe(18);
     expect(r.ereignisseNeu).toBe(3);
+    // Reihenfolge aus der WPL-Spaltenfolge
+    const sort = await prisma.anlage.findMany({
+      where: { kennung: { in: [A, B] } },
+      select: { kennung: true, sortierung: true },
+    });
+    expect(Object.fromEntries(sort.map((x) => [x.kennung, x.sortierung]))).toEqual({
+      [A]: 10,
+      [B]: 20,
+    });
 
     const a = await ereignisse(A);
     expect(a.map((e) => e.typ)).toEqual(["WARTUNG", "REPARATUR"]);
@@ -169,6 +179,14 @@ describe("Arbeitsplan – WPL-Import (e2e)", () => {
     const matrix = await wartung.matrix("2031-03-12");
     expect(matrix.von).toBe("2031-03-10"); // Montag
     expect(matrix.kw).toBe(11);
+    // Anwesende Schichtgruppe je Datum/Schicht (10.03.: F=A, S=B, N=C)
+    const gruppe = (d: string, sch: string) =>
+      matrix.besetzung.find((x) => x.datum === d && x.schicht === sch)?.gruppe;
+    expect([
+      gruppe("2031-03-10", "F"),
+      gruppe("2031-03-10", "S"),
+      gruppe("2031-03-10", "N"),
+    ]).toEqual(["A", "B", "C"]);
     const zeileA = matrix.anlagen.find((a) => a.kennung === A)!;
     expect(zeileA.zellen).toHaveLength(9);
     expect(zeileA.zellen.find((z) => z.datum === "2031-03-10" && z.schicht === "F")).toMatchObject({
@@ -178,6 +196,11 @@ describe("Arbeitsplan – WPL-Import (e2e)", () => {
 
     const liste = await wartung.ereignisse({ ab: "2031-03-01T00:00:00Z", anlageId: anlageA.id });
     expect(liste.map((e) => `${e.typ}:${e.anzahlAufgaben}`)).toEqual(["WARTUNG:0", "REPARATUR:1"]);
+    // Besetzung während der Ereignisse (Reparatur über Mitternacht: 11.03. S/N, 12.03. F)
+    const bes = (i: number) =>
+      liste[i]!.besetzung.map((x) => `${x.datum} ${x.schicht} ${x.gruppe}`);
+    expect(bes(0)).toEqual(["2031-03-10 F A"]);
+    expect(bes(1)).toEqual(["2031-03-11 S C", "2031-03-11 N A", "2031-03-12 F C"]);
     // Stillstand nur auf Wunsch
     const mitStillstand = await wartung.ereignisse({
       ab: "2031-03-01T00:00:00Z",

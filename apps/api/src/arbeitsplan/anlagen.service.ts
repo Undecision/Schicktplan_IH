@@ -7,6 +7,7 @@ import type {
   WartungsereignisTypCode,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { nachReihenfolge } from "./wartung.service";
 
 const ANLAGE_INCLUDE = {
   protokollVorlage: { select: { name: true } },
@@ -44,7 +45,7 @@ export class AnlagenService {
       where: { deletedAt: null },
       include: this.mitNaechstem(),
     });
-    rows.sort((a, b) => a.kennung.localeCompare(b.kennung, "de", { numeric: true }));
+    rows.sort(nachReihenfolge);
     return rows.map((r) => this.alsListItem(r));
   }
 
@@ -78,6 +79,7 @@ export class AnlagenService {
       where: { id },
       data: {
         ...(dto.bezeichnung !== undefined && { bezeichnung: dto.bezeichnung.trim() }),
+        ...(dto.sortierung !== undefined && { sortierung: dto.sortierung }),
         ...(dto.produktionsbereich !== undefined && {
           produktionsbereich: dto.produktionsbereich?.trim() || null,
         }),
@@ -164,6 +166,7 @@ export class AnlagenService {
       bezeichnung: a.bezeichnung,
       produktionsbereich: a.produktionsbereich,
       wplBezeichnung: a.wplBezeichnung,
+      sortierung: a.sortierung,
       empfaengerAn: a.empfaengerAn,
       empfaengerCc: a.empfaengerCc,
       aktiv: a.aktiv,

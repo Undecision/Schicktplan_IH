@@ -127,10 +127,12 @@ export class WplImportService {
         // 3) Anlagen (Matching über WPL-Bezeichnung bzw. Kennung, E3)
         const anlagenIds = new Map<string, string>();
         const anlagenNeu: string[] = [];
-        for (const { name } of plan.anlagen) {
+        for (const [index, { name }] of plan.anlagen.entries()) {
+          // Reihenfolge wie im WPL (Spaltenfolge), solange keine eigene gepflegt ist.
+          const sortierung = (index + 1) * 10;
           let anlage = await tx.anlage.findFirst({
             where: { OR: [{ wplBezeichnung: name }, { kennung: name }] },
-            select: { id: true, aktiv: true, wplBezeichnung: true },
+            select: { id: true, aktiv: true, wplBezeichnung: true, sortierung: true },
           });
           if (!anlage) {
             const platz = await tx.technischerPlatz.findFirst({
@@ -142,13 +144,20 @@ export class WplImportService {
                 kennung: name,
                 bezeichnung: platz?.bezeichnung ?? name,
                 wplBezeichnung: name,
+                sortierung,
                 ...(platz && { technischePlaetze: { create: { technischerPlatzId: platz.id } } }),
               },
-              select: { id: true, aktiv: true, wplBezeichnung: true },
+              select: { id: true, aktiv: true, wplBezeichnung: true, sortierung: true },
             });
             anlagenNeu.push(name);
-          } else if (!anlage.wplBezeichnung) {
-            await tx.anlage.update({ where: { id: anlage.id }, data: { wplBezeichnung: name } });
+          } else if (!anlage.wplBezeichnung || anlage.sortierung === null) {
+            await tx.anlage.update({
+              where: { id: anlage.id },
+              data: {
+                ...(!anlage.wplBezeichnung && { wplBezeichnung: name }),
+                ...(anlage.sortierung === null && { sortierung }),
+              },
+            });
           }
           if (!anlage.aktiv) {
             warnungen.push({ meldung: `Anlage „${name}" ist deaktiviert – Spalte ignoriert.` });
@@ -267,6 +276,16 @@ export class WplImportService {
         }));
         for (let i = 0; i < daten.length; i += 5000) {
           await tx.wplZelle.createMany({ data: daten.slice(i, i + 5000) });
+        }
+        if (plan.schichtgruppen.length) {
+          await tx.wplSchichtbesetzung.createMany({
+            data: plan.schichtgruppen.map((g) => ({
+              wplImportId: version.id,
+              datum: new Date(`${g.datum}T00:00:00Z`),
+              schichtId: schichten[g.schicht].id,
+              gruppe: g.gruppe,
+            })),
+          });
         }
         await tx.wplImport.updateMany({ where: { istAktuell: true }, data: { istAktuell: false } });
 

@@ -5,6 +5,9 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsInt,
+  Max,
+  Min,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -62,6 +65,13 @@ class CreateAnlageDto implements CreateAnlageRequest {
 }
 
 class UpdateAnlageDto implements UpdateAnlageRequest {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  sortierung?: number | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

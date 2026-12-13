@@ -85,6 +85,13 @@ export interface WochenplanMatrixZelle {
   ereignisId: string | null;
 }
 
+/** Anwesende Schichtgruppe je Datum und Schicht laut WPL. */
+export interface WplBesetzung {
+  datum: string;
+  schicht: WplSchichtCode;
+  gruppe: string;
+}
+
 export interface WochenplanMatrixAnlage {
   id: string;
   kennung: string;
@@ -103,6 +110,8 @@ export interface WochenplanMatrix {
   importiertAm: string | null;
   tage: string[];
   anlagen: WochenplanMatrixAnlage[];
+  /** Anwesende Schichtgruppen der Woche (A/B/C/D). */
+  besetzung: WplBesetzung[];
 }
 
 // --- Ereignisse ---------------------------------------------------------------
@@ -130,6 +139,8 @@ export interface WartungsereignisListItem {
   anzahlOffeneAufgaben: number;
   /** Status der jüngsten Übergabe, falls vorhanden. */
   uebergabeStatus: WartungsuebergabeStatusCode | null;
+  /** Während des Ereignisses anwesende Schichtgruppen (in zeitlicher Folge). */
+  besetzung: WplBesetzung[];
 }
 
 export interface WartungsereignisFilter {
@@ -191,6 +202,8 @@ export interface AnlageListItem {
   produktionsbereich: string | null;
   /** Spaltenbezeichnung im Wochenplan (Matching beim Import). */
   wplBezeichnung: string | null;
+  /** Anzeigereihenfolge (kleiner = weiter oben). */
+  sortierung: number | null;
   empfaengerAn: string[];
   empfaengerCc: string[];
   aktiv: boolean;
@@ -213,6 +226,7 @@ export interface CreateAnlageRequest {
 
 export interface UpdateAnlageRequest {
   bezeichnung?: string;
+  sortierung?: number | null;
   produktionsbereich?: string | null;
   wplBezeichnung?: string | null;
   empfaengerAn?: string[];
@@ -313,6 +327,10 @@ export const WARTUNGSUEBERGABE_PLATZHALTER: { schluessel: string; beschreibung: 
   { schluessel: "ereignis.typ", beschreibung: "Wartung / geplante Reparatur / Stillstand" },
   { schluessel: "ereignis.zeitraum", beschreibung: "Zeitraum laut Wochenplan" },
   { schluessel: "ereignis.text", beschreibung: "Text aus dem Wochenplan" },
+  {
+    schluessel: "ereignis.schichtgruppe",
+    beschreibung: 'Anwesende Schicht(en) laut WPL, z. B. „Früh A"',
+  },
   { schluessel: "aufgaben.tabelle", beschreibung: "Tabelle der Aufgaben im Zeitraum (HTML)" },
   { schluessel: "aufgaben.anzahl", beschreibung: "Anzahl Aufgaben" },
   { schluessel: "uebergabe.zeitpunkt", beschreibung: "Zeitpunkt der Übergabe" },

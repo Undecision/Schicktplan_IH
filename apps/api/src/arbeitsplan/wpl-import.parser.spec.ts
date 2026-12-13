@@ -1,5 +1,6 @@
 import { alsIsoDatum, bildeEreignisse, parseWpl, type Zellwert } from "./wpl-import.parser";
 import { werkszeitZuUtc } from "./wpl-zeit";
+import { nachReihenfolge } from "./wartung.service";
 
 /** Excel-Seriennummer für ein ISO-Datum. */
 const serial = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000 + 25569;
@@ -76,6 +77,7 @@ describe("WPL-Parser", () => {
     expect(p.fehler).toEqual([]);
     expect(p.anlagen.map((a) => a.name)).toEqual(["7181", "7161", "Linie 1"]);
     expect(p.anzahlSchichten).toBe(1);
+    expect(p.schichtgruppen).toEqual([{ datum: "2026-12-15", schicht: "F", gruppe: "A" }]);
     expect(p.zellen).toEqual([
       expect.objectContaining({
         anlage: "7181",
@@ -165,5 +167,22 @@ describe("Werkszeit → UTC", () => {
     expect(werkszeitZuUtc("2026-07-15", "06:00").toISOString()).toBe("2026-07-15T04:00:00.000Z");
     // Nachtschicht-Ende am Folgetag
     expect(werkszeitZuUtc("2026-12-15", "06:00", 1).toISOString()).toBe("2026-12-16T05:00:00.000Z");
+  });
+});
+
+describe("Anlagenreihenfolge", () => {
+  it("sortiert nach gepflegter Reihenfolge, ohne Angabe ans Ende", () => {
+    const liste = [
+      { kennung: "7161", sortierung: 20 },
+      { kennung: "Linie 1", sortierung: null },
+      { kennung: "7181", sortierung: 10 },
+      { kennung: "7023", sortierung: null },
+    ];
+    expect(liste.sort(nachReihenfolge).map((a) => a.kennung)).toEqual([
+      "7181",
+      "7161",
+      "7023",
+      "Linie 1",
+    ]);
   });
 });

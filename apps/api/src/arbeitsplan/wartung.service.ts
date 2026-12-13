@@ -7,6 +7,7 @@ import type {
   WartungsereignisListItem,
   WartungsereignisTypCode,
   WochenplanMatrix,
+  WplBesetzung,
   WplSchichtCode,
 } from "@schichtbuch/shared";
 import { istOffenerStatus } from "@schichtbuch/shared";
@@ -40,6 +41,28 @@ export function kalenderwoche(datum: string) {
   return { von: tage[0]!, bis: tage[6]!, tage, kw, jahr };
 }
 
+const SCHICHT_ORDNUNG: Record<WplSchichtCode, number> = { F: 0, S: 1, N: 2 };
+
+const alsBesetzung = (b: {
+  datum: Date;
+  gruppe: string;
+  schicht: { name: string };
+}): WplBesetzung => ({
+  datum: b.datum.toISOString().slice(0, 10),
+  schicht: schichtCodeAusName(b.schicht.name) ?? "F",
+  gruppe: b.gruppe,
+});
+
+/** Anlagen nach gepflegter Reihenfolge (ohne Angabe ans Ende), dann Kennung. */
+export function nachReihenfolge(
+  a: { sortierung: number | null; kennung: string },
+  b: { sortierung: number | null; kennung: string },
+): number {
+  const x = a.sortierung ?? Number.MAX_SAFE_INTEGER;
+  const y = b.sortierung ?? Number.MAX_SAFE_INTEGER;
+  return x - y || a.kennung.localeCompare(b.kennung, "de", { numeric: true });
+}
+
 const tagStart = (z: Date) => new Date(`${werksDatum(z)}T00:00:00.000Z`);
 const tagEnde = (z: Date) => new Date(`${werksDatum(z)}T23:59:59.999Z`);
 
@@ -71,9 +94,15 @@ export class WartungService {
       where: { istAktuell: true },
       select: { id: true, createdAt: true },
     });
-    if (!version) return { ...woche, wplImportId: null, importiertAm: null, anlagen: [] };
+    if (!version) {
+      return { ...woche, wplImportId: null, importiertAm: null, anlagen: [], besetzung: [] };
+    }
 
-    const [anlagenIds, zellen] = await Promise.all([
+    const wochenDatum = {
+      gte: new Date(`${woche.von}T00:00:00Z`),
+      lte: new Date(`${woche.bis}T00:00:00Z`),
+    };
+    const [anlagenIds, zellen, besetzung] = await Promise.all([
       this.prisma.wplZelle.groupBy({ by: ["anlageId"], where: { wplImportId: version.id } }),
       this.prisma.wplZelle.findMany({
         where: {
@@ -92,18 +121,23 @@ export class WartungService {
           schicht: { select: { name: true } },
         },
       }),
+      this.prisma.wplSchichtbesetzung.findMany({
+        where: { wplImportId: version.id, datum: wochenDatum },
+        select: { datum: true, gruppe: true, schicht: { select: { name: true } } },
+      }),
     ]);
     const anlagen = await this.prisma.anlage.findMany({
       where: { id: { in: anlagenIds.map((a) => a.anlageId) }, aktiv: true, deletedAt: null },
-      select: { id: true, kennung: true, bezeichnung: true },
+      select: { id: true, kennung: true, bezeichnung: true, sortierung: true },
     });
-    anlagen.sort((a, b) => a.kennung.localeCompare(b.kennung, "de", { numeric: true }));
+    anlagen.sort(nachReihenfolge);
 
     return {
       ...woche,
       wplImportId: version.id,
       importiertAm: version.createdAt.toISOString(),
-      anlagen: anlagen.map((a) => ({
+      besetzung: besetzung.map(alsBesetzung),
+      anlagen: anlagen.map(({ sortierung: _s, ...a }) => ({
         ...a,
         zellen: zellen
           .filter((z) => z.anlageId === a.id)
@@ -232,7 +266,30 @@ export class WartungService {
       anzahlAufgaben: aufgaben.length,
       anzahlOffeneAufgaben: aufgaben.filter((a) => istOffenerStatus(a.status)).length,
       uebergabeStatus: e.wartungsuebergaben[0]?.status ?? null,
+      besetzung: await this.besetzungFuer(e.id),
     };
+  }
+
+  /** Anwesende Schichtgruppen während eines Ereignisses (aktuelle WPL-Version). */
+  private async besetzungFuer(ereignisId: string): Promise<WplBesetzung[]> {
+    const zellen = await this.prisma.wplZelle.findMany({
+      where: { wartungsereignisId: ereignisId, wplImport: { istAktuell: true } },
+      select: { wplImportId: true, datum: true, schichtId: true },
+    });
+    if (zellen.length === 0) return [];
+    const rows = await this.prisma.wplSchichtbesetzung.findMany({
+      where: {
+        wplImportId: zellen[0]!.wplImportId,
+        OR: zellen.map((z) => ({ datum: z.datum, schichtId: z.schichtId })),
+      },
+      select: { datum: true, gruppe: true, schicht: { select: { name: true } } },
+    });
+    return rows
+      .map(alsBesetzung)
+      .sort(
+        (a, b) =>
+          a.datum.localeCompare(b.datum) || SCHICHT_ORDNUNG[a.schicht] - SCHICHT_ORDNUNG[b.schicht],
+      );
   }
 
   /** Der Anlage im Zeitraum zugeordnete technische Plätze (historisch, E3). */

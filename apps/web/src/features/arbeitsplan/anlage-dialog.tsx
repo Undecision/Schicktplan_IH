@@ -45,6 +45,7 @@ export function AnlageDialog({
   const [bezeichnung, setBezeichnung] = useState("");
   const [produktionsbereich, setProduktionsbereich] = useState("");
   const [wplBezeichnung, setWplBezeichnung] = useState("");
+  const [sortierung, setSortierung] = useState("");
   const [an, setAn] = useState("");
   const [cc, setCc] = useState("");
   const [aktiv, setAktiv] = useState(true);
@@ -59,6 +60,7 @@ export function AnlageDialog({
     setBezeichnung(anlage?.bezeichnung ?? "");
     setProduktionsbereich(anlage?.produktionsbereich ?? "");
     setWplBezeichnung(anlage?.wplBezeichnung ?? "");
+    setSortierung(anlage?.sortierung != null ? String(anlage.sortierung) : "");
     setAn((anlage?.empfaengerAn ?? []).join("\n"));
     setCc((anlage?.empfaengerCc ?? []).join("\n"));
     setAktiv(anlage?.aktiv ?? true);
@@ -109,7 +111,12 @@ export function AnlageDialog({
         ? { neu: { kennung: kennung.trim(), ...felder }, platzIds }
         : {
             id: anlage!.id,
-            aenderung: { ...felder, aktiv, protokollVorlageId: vorlageId || null },
+            aenderung: {
+              ...felder,
+              aktiv,
+              protokollVorlageId: vorlageId || null,
+              sortierung: sortierung.trim() ? Number(sortierung) : null,
+            },
             platzIds: plaetzeGeaendert ? platzIds : undefined,
           },
       { onSuccess: () => onOpenChange(false) },
@@ -154,6 +161,19 @@ export function AnlageDialog({
                 onChange={(e) => setProduktionsbereich(e.target.value)}
               />
             </div>
+            {!neu && (
+              <div className="space-y-1.5">
+                <Label htmlFor="anl-sort">Reihenfolge</Label>
+                <Input
+                  id="anl-sort"
+                  type="number"
+                  min={0}
+                  value={sortierung}
+                  onChange={(e) => setSortierung(e.target.value)}
+                  placeholder="z. B. 10 = ganz oben"
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="anl-wpl">Bezeichnung im Wochenplan</Label>
               <Input

@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { RequirePermission } from "@/features/auth/protected-route";
 import { cn } from "@/lib/utils";
 import { useAnlagen, useWartungsereignisse } from "./wartung-queries";
-import { EreignisTypBadge, formatZeitraum } from "./wartung-format";
+import { EreignisTypBadge, formatZeitraum, schichtgruppenText } from "./wartung-format";
 import { WochenplanMatrix } from "./wochenplan-matrix";
 import { WplImportDialog } from "./wpl-import-dialog";
 
@@ -148,7 +148,14 @@ function NaechsteWartungen() {
                 <EreignisTypBadge typ={e.typ} />
                 {!e.aktivImPlan && <Badge variant="destructive">entfallen</Badge>}
               </div>
-              <span className="text-sm">{formatZeitraum(e.beginn, e.ende)}</span>
+              <span className="text-right text-sm">
+                {formatZeitraum(e.beginn, e.ende)}
+                {schichtgruppenText(e.besetzung) && (
+                  <span className="block text-xs text-muted-foreground">
+                    anwesend: {schichtgruppenText(e.besetzung)}
+                  </span>
+                )}
+              </span>
             </div>
             {e.text && (
               <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">

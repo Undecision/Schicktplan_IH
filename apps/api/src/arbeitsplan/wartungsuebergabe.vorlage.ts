@@ -87,6 +87,20 @@ function aufgabenTabelle(e: WartungsereignisDetail): string {
 <tbody>${zeilen}</tbody></table>`;
 }
 
+const SCHICHT_NAME = { F: "Früh", S: "Spät", N: "Nacht" } as const;
+
+/** „Früh A" bzw. über mehrere Tage „15.12. Spät C, 15.12. Nacht B, 16.12. Früh A". */
+export function schichtgruppenText(e: Pick<WartungsereignisDetail, "besetzung">): string {
+  if (e.besetzung.length === 0) return "–";
+  const mehrereTage = new Set(e.besetzung.map((b) => b.datum)).size > 1;
+  return e.besetzung
+    .map((b) => {
+      const tag = mehrereTage ? `${b.datum.slice(8, 10)}.${b.datum.slice(5, 7)}. ` : "";
+      return `${tag}${SCHICHT_NAME[b.schicht]} ${b.gruppe}`;
+    })
+    .join(", ");
+}
+
 /** Platzhalterwerte (bereits HTML-sicher) für ein Protokoll. */
 export function baueWerte(k: VorlagenKontext): Record<string, string> {
   const e = k.ereignis;
@@ -118,6 +132,7 @@ export function baueWerte(k: VorlagenKontext): Record<string, string> {
     "ereignis.typ": esc(WARTUNGSEREIGNIS_TYP_LABELS[e.typ]),
     "ereignis.zeitraum": esc(zeitraum),
     "ereignis.text": mehrzeilig(e.text ?? "–"),
+    "ereignis.schichtgruppe": esc(schichtgruppenText(e)),
     "aufgaben.tabelle": aufgabenTabelle(e),
     "aufgaben.anzahl": String(e.aufgabenImZeitraum.length),
     "uebergabe.zeitpunkt": esc(formatWerkszeit(k.uebergabe.zeitpunkt)),
@@ -183,7 +198,7 @@ export const SYSTEM_VORLAGE_HTML = `<!DOCTYPE html>
 
   <div class="kopf">
     <div class="zelle"><div class="label">Anlage</div><div class="wert">{{anlage.titel}}</div></div>
-    <div class="zelle"><div class="label">Zeitraum laut Wochenplan</div><div class="wert">{{ereignis.zeitraum}}</div></div>
+    <div class="zelle"><div class="label">Zeitraum laut Wochenplan</div><div class="wert">{{ereignis.zeitraum}}</div><div class="label" style="margin-top:3px">Anwesende Schicht: {{ereignis.schichtgruppe}}</div></div>
     <div class="zelle"><div class="label">Produktionsbereich</div><div class="wert">{{anlage.produktionsbereich}}</div></div>
   </div>
 

@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AufgabePrioritaetBadge, AufgabeStatusBadge } from "./aufgabe-badges";
 import { useWartungsereignis } from "./wartung-queries";
-import { EreignisTypBadge, formatZeitraum } from "./wartung-format";
+import { EreignisTypBadge, formatZeitraum, schichtgruppenText } from "./wartung-format";
 import { formatDatum } from "./format";
 import { WartungsuebergabeKarte } from "./wartungsuebergabe-karte";
 
@@ -49,6 +49,12 @@ export function WartungDetailPage() {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <div className="font-medium">{formatZeitraum(e.beginn, e.ende)}</div>
+          {schichtgruppenText(e.besetzung) && (
+            <div className="text-muted-foreground">
+              Anwesende Schicht:{" "}
+              <span className="font-medium text-foreground">{schichtgruppenText(e.besetzung)}</span>
+            </div>
+          )}
           {e.text && <p className="whitespace-pre-wrap">{e.text}</p>}
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
             {e.anlageProduktionsbereich && (

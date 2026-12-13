@@ -1,4 +1,4 @@
-import type { WartungsereignisTypCode, WplStatusCode } from "@schichtbuch/shared";
+import type { WartungsereignisTypCode, WplBesetzung, WplStatusCode } from "@schichtbuch/shared";
 import { WARTUNGSEREIGNIS_TYP_LABELS, WPL_STATUS_LABELS } from "@schichtbuch/shared";
 import { cn } from "@/lib/utils";
 
@@ -121,4 +121,18 @@ export function verschiebeTage(datum: string, tage: number): string {
   const d = new Date(`${datum}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + tage);
   return d.toISOString().slice(0, 10);
+}
+
+const SCHICHT_NAME = { F: "Früh", S: "Spät", N: "Nacht" } as const;
+
+/** „Früh A" bzw. über mehrere Tage „15.12. Spät C, 16.12. Früh A"; leer → null. */
+export function schichtgruppenText(besetzung: WplBesetzung[]): string | null {
+  if (besetzung.length === 0) return null;
+  const mehrereTage = new Set(besetzung.map((b) => b.datum)).size > 1;
+  return besetzung
+    .map(
+      (b) =>
+        `${mehrereTage ? `${b.datum.slice(8, 10)}.${b.datum.slice(5, 7)}. ` : ""}${SCHICHT_NAME[b.schicht]} ${b.gruppe}`,
+    )
+    .join(", ");
 }
