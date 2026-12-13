@@ -36,4 +36,10 @@ export class IhAuftraegeController {
   markiereSapAbgeschlossen(@Param("id") id: string) {
     return this.service.markiereSapAbgeschlossen(id);
   }
+
+  @RequirePermissions("arbeitsplan:planung:read")
+  @Post(":id/easyflow")
+  aktualisiereEasyFlow(@Param("id") id: string) {
+    return this.service.aktualisiereEasyFlow(id);
+  }
 }

@@ -5,6 +5,7 @@ import {
 } from "@schichtbuch/shared";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { IhAuftraegeService } from "../src/arbeitsplan/ih-auftraege.service";
+import { easyFlowAnreicherungStub } from "./support/easyflow-stub";
 import { AufgabenService } from "../src/arbeitsplan/aufgaben.service";
 import { RueckmeldungenService } from "../src/arbeitsplan/rueckmeldungen.service";
 import { ZeitbuchungenService } from "../src/arbeitsplan/zeitbuchungen.service";
@@ -21,7 +22,7 @@ describe("Arbeitsplan – Integrität der Kernobjekte (AT-31–36, e2e)", () => 
   // E-Mail-Versand im Test entkoppeln (No-Op), DB-Benachrichtigungen bleiben real.
   const notificationsStub = { dispatch: async () => undefined } as unknown as NotificationsService;
   const benachrichtigungen = new BenachrichtigungenService(prisma, notificationsStub);
-  const ih = new IhAuftraegeService(prisma);
+  const ih = new IhAuftraegeService(prisma, easyFlowAnreicherungStub(prisma));
   const aufgaben = new AufgabenService(prisma, benachrichtigungen);
   const rueck = new RueckmeldungenService(prisma, benachrichtigungen);
   const zeit = new ZeitbuchungenService(prisma);

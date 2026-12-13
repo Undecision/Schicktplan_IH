@@ -77,6 +77,7 @@ export class EasyFlowService {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ username: c.username, password: c.password }),
+        signal: AbortSignal.timeout(10_000),
       });
     } catch (error) {
       this.logger.error(`EasyFlow nicht erreichbar: ${(error as Error).message}`);
@@ -133,7 +134,10 @@ export class EasyFlowService {
   ): Promise<{ res: Response; body: Record<string, unknown> }> {
     const res = await fetch(
       `${this.basis()}/api/public/saveTagEvent/getTagEvent/${encodeURIComponent(tag)}`,
-      { headers: { Accept: "application/json", Cookie: this.cookie ?? "" } },
+      {
+        headers: { Accept: "application/json", Cookie: this.cookie ?? "" },
+        signal: AbortSignal.timeout(10_000),
+      },
     );
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return { res, body };

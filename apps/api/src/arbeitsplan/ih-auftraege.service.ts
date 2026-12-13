@@ -8,6 +8,7 @@ import type {
 } from "@schichtbuch/shared";
 import { istOffenerStatus } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { EasyFlowAnreicherungService } from "./easyflow-anreicherung.service";
 
 /** Offene (noch zu bearbeitende) Aufgabenstatus als Prisma-Enum für DB-Filter (E14). */
 const OFFENE_STATUS: PrismaAufgabeStatus[] = [
@@ -25,7 +26,10 @@ const OFFENE_STATUS: PrismaAufgabeStatus[] = [
  */
 @Injectable()
 export class IhAuftraegeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly anreicherung: EasyFlowAnreicherungService,
+  ) {}
 
   /**
    * Gefilterte, paginierte Auftragsübersicht (Planung). Pro Auftrag werden die
@@ -117,6 +121,21 @@ export class IhAuftraegeService {
       },
     });
     if (!auftrag) throw new NotFoundException("IH-Auftrag nicht gefunden.");
+
+    // EasyFlow-Lazy-Abruf: beim ersten Öffnen eines TAG-Auftrags, der noch nie
+    // abgefragt wurde, Diagnosedaten best-effort nachladen (U-EF). SAP-Felder
+    // bleiben unberührt; ein Fehler/Timeout stört die Detailanzeige nicht.
+    let efFelder = {
+      efStoerung: auftrag.efStoerung,
+      efUrsache: auftrag.efUrsache,
+      efKorrektur: auftrag.efKorrektur,
+      efSynchronisiertAm: auftrag.efSynchronisiertAm,
+    };
+    if (auftrag.easyFlowTag && !auftrag.efSynchronisiertAm) {
+      const neu = await this.anreicherung.reichereAuftragAn(id);
+      if (neu) efFelder = neu;
+    }
+
     // Konflikt (E14): SAP-Auftrag ist abgeschlossen, hat aber noch offene Aufgaben.
     const hatOffeneAufgaben = auftrag.aufgaben.some((a) => istOffenerStatus(a.status));
     const gebuchteMinuten = auftrag.aufgaben.reduce(
@@ -125,9 +144,16 @@ export class IhAuftraegeService {
     );
     return {
       ...auftrag,
+      ...efFelder,
       hatKonflikt: auftrag.sapAbgeschlossen && hatOffeneAufgaben,
       gebuchteMinuten,
     };
+  }
+
+  /** Manueller EasyFlow-Abgleich (U-EF): erzwingt einen erneuten Abruf. */
+  async aktualisiereEasyFlow(id: string) {
+    await this.anreicherung.reichereAuftragAn(id, { erzwingen: true });
+    return this.findOne(id);
   }
 
   create(dto: CreateIhAuftragRequest) {

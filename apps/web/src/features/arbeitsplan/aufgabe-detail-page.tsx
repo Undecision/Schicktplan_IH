@@ -112,6 +112,33 @@ export function AufgabeDetailPage() {
                 {aufgabe.ihAuftrag.langtextLokal || aufgabe.ihAuftrag.kurztext || "–"}
               </p>
             </div>
+            {(aufgabe.ihAuftrag.efStoerung ||
+              aufgabe.ihAuftrag.efUrsache ||
+              aufgabe.ihAuftrag.efKorrektur) && (
+              <div className="mt-2 space-y-2 border-t border-border pt-2">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  EasyFlow
+                </p>
+                {aufgabe.ihAuftrag.efStoerung && (
+                  <div className="text-sm">
+                    <p className="text-xs text-muted-foreground">Störung</p>
+                    <p className="whitespace-pre-wrap">{aufgabe.ihAuftrag.efStoerung}</p>
+                  </div>
+                )}
+                {aufgabe.ihAuftrag.efUrsache && (
+                  <div className="text-sm">
+                    <p className="text-xs text-muted-foreground">Ursache</p>
+                    <p className="whitespace-pre-wrap">{aufgabe.ihAuftrag.efUrsache}</p>
+                  </div>
+                )}
+                {aufgabe.ihAuftrag.efKorrektur && (
+                  <div className="text-sm">
+                    <p className="text-xs text-muted-foreground">Korrekturmaßnahme</p>
+                    <p className="whitespace-pre-wrap">{aufgabe.ihAuftrag.efKorrektur}</p>
+                  </div>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 

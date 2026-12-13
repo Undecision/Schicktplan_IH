@@ -40,6 +40,13 @@ export async function markiereSapAbgeschlossen(id: string): Promise<void> {
   await apiClient.post(`/arbeitsplan/ih-auftraege/${id}/sap-abschluss`);
 }
 
+export async function aktualisiereEasyFlow(id: string): Promise<IhAuftragDetail> {
+  const { data } = await apiClient.post<IhAuftragDetail>(
+    `/arbeitsplan/ih-auftraege/${id}/easyflow`,
+  );
+  return data;
+}
+
 export async function createAufgabe(payload: CreateAufgabeRequest): Promise<AufgabeView> {
   const { data } = await apiClient.post<AufgabeView>("/arbeitsplan/aufgaben", payload);
   return data;

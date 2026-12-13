@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Prioritaet, type AuthenticatedUser } from "@schichtbuch/shared";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { IhAuftraegeService } from "../src/arbeitsplan/ih-auftraege.service";
+import { easyFlowAnreicherungStub } from "./support/easyflow-stub";
 import { AufgabenService } from "../src/arbeitsplan/aufgaben.service";
 import { BenachrichtigungenService } from "../src/arbeitsplan/benachrichtigungen.service";
 import { ArbeitsplanAnhaengeService } from "../src/arbeitsplan/arbeitsplan-anhaenge.service";
@@ -18,7 +19,7 @@ describe("Arbeitsplan – Anhänge an Aufgaben/Rückmeldungen (e2e)", () => {
   const prisma = new PrismaService();
   const notificationsStub = { dispatch: async () => undefined } as unknown as NotificationsService;
   const benachrichtigungen = new BenachrichtigungenService(prisma, notificationsStub);
-  const ih = new IhAuftraegeService(prisma);
+  const ih = new IhAuftraegeService(prisma, easyFlowAnreicherungStub(prisma));
   const aufgaben = new AufgabenService(prisma, benachrichtigungen);
 
   const gespeicherteObjekte: string[] = [];

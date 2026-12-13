@@ -2,6 +2,7 @@ import { type AuthenticatedUser } from "@schichtbuch/shared";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { SapImportService } from "../src/arbeitsplan/sap-import.service";
 import { ArbeitsplatzZuordnungService } from "../src/arbeitsplan/arbeitsplatz-zuordnung.service";
+import { easyFlowAnreicherungStub } from "./support/easyflow-stub";
 
 /**
  * SAP-Import (E7, U01) gegen echte PostgreSQL: Upsert über die SAP-Nummer,
@@ -10,7 +11,11 @@ import { ArbeitsplatzZuordnungService } from "../src/arbeitsplan/arbeitsplatz-zu
  */
 describe("Arbeitsplan – SAP-Import (e2e)", () => {
   const prisma = new PrismaService();
-  const service = new SapImportService(prisma, new ArbeitsplatzZuordnungService(prisma));
+  const service = new SapImportService(
+    prisma,
+    new ArbeitsplatzZuordnungService(prisma),
+    easyFlowAnreicherungStub(prisma),
+  );
 
   const RUN = `${Date.now()}`.slice(-6); // für eindeutige 9-stellige Auftragsnummern
   const AUFTRAG_OFFEN = `100${RUN}`; // 9-stellig

@@ -9,6 +9,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { parseSapExport, type SapAuftragZeile } from "./sap-import.parser";
 import { ArbeitsplatzZuordnungService } from "./arbeitsplatz-zuordnung.service";
+import { EasyFlowAnreicherungService } from "./easyflow-anreicherung.service";
 
 /**
  * SAP-Import (E7, U01): liest die „Dynamische Listenausgabe" ein und führt pro
@@ -24,6 +25,7 @@ export class SapImportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly zuordnung: ArbeitsplatzZuordnungService,
+    private readonly anreicherung: EasyFlowAnreicherungService,
   ) {}
 
   async importiere(
@@ -122,6 +124,10 @@ export class SapImportService {
     this.logger.log(
       `SAP-Import: ${anzahlNeu} neu, ${anzahlAktualisiert} aktualisiert, ${fehler.length} Fehler, ${uebersprungen} übersprungen.`,
     );
+
+    // EasyFlow-Grundbefüllung im Hintergrund anstoßen (fire & forget, gedrosselt).
+    // Blockiert die Import-Antwort nicht; Fehler werden im Service geloggt.
+    void this.anreicherung.reichereOffeneImHintergrund();
 
     return {
       protokollId: protokoll.id,

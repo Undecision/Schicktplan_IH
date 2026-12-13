@@ -8,6 +8,7 @@ import type {
 } from "@schichtbuch/shared";
 import type { UpdateArbeitsplatzZuordnungRequest } from "@schichtbuch/shared";
 import {
+  aktualisiereEasyFlow,
   createAufgabe,
   createIhAuftrag,
   createZuordnung,
@@ -95,6 +96,14 @@ export function useMarkiereSapAbgeschlossen() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => markiereSapAbgeschlossen(id),
+    onSuccess: () => invalidate(queryClient),
+  });
+}
+
+export function useAktualisiereEasyFlow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => aktualisiereEasyFlow(id),
     onSuccess: () => invalidate(queryClient),
   });
 }

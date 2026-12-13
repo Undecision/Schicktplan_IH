@@ -586,6 +586,14 @@ model IhAuftrag {
   verantwArbeitsplatz     String?
   /// Automatisch aus dem Arbeitsplatz zugeordnetes Gewerk (E20).
   gewerkId                String?         @db.Uuid
+  /// Angereicherte EasyFlow-Daten (U-EF). Getrennt von den SAP-Feldern –
+  /// SAP bleibt führend, EasyFlow überschreibt nichts.
+  efStoerung              String?
+  efUrsache               String?
+  efKorrektur             String?
+  /// Zeitpunkt der letzten erfolgreichen/abschließenden EasyFlow-Abfrage.
+  /// null = noch nie abgefragt (Hintergrund-Job/Lazy holt es nach).
+  efSynchronisiertAm      DateTime?
 
   technischerPlatz TechnischerPlatz? @relation(fields: [technischerPlatzId], references: [id])
   fachbereich      Fachbereich?      @relation(fields: [fachbereichId], references: [id])

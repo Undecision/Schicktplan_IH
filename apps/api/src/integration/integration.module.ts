@@ -7,5 +7,6 @@ import { IntegrationController } from "./integration.controller";
   imports: [AuthModule],
   controllers: [IntegrationController],
   providers: [EasyFlowService],
+  exports: [EasyFlowService],
 })
 export class IntegrationModule {}

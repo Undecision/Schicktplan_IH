@@ -19,6 +19,8 @@ import { SapImportController } from "./sap-import.controller";
 import { SapImportService } from "./sap-import.service";
 import { ArbeitsplatzZuordnungController } from "./arbeitsplatz-zuordnung.controller";
 import { ArbeitsplatzZuordnungService } from "./arbeitsplatz-zuordnung.service";
+import { EasyFlowAnreicherungService } from "./easyflow-anreicherung.service";
+import { IntegrationModule } from "../integration/integration.module";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -28,7 +30,7 @@ import { ArbeitsplatzZuordnungService } from "./arbeitsplatz-zuordnung.service";
  * Wartungsübergabe, Export) folgen in den Phasen 3–5.
  */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, IntegrationModule],
   controllers: [
     IhAuftraegeController,
     AufgabenController,
@@ -51,6 +53,7 @@ import { ArbeitsplatzZuordnungService } from "./arbeitsplatz-zuordnung.service";
     VirusScanService,
     SapImportService,
     ArbeitsplatzZuordnungService,
+    EasyFlowAnreicherungService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })

@@ -51,6 +51,11 @@ export interface IhAuftragView {
   sapAbgeschlossen: boolean;
   offen: boolean;
   produktionsbereich: string | null;
+  /** Angereicherte EasyFlow-Diagnosedaten (U-EF); SAP bleibt führend. */
+  efStoerung: string | null;
+  efUrsache: string | null;
+  efKorrektur: string | null;
+  efSynchronisiertAm: string | null;
 }
 
 export interface AufgabeView {

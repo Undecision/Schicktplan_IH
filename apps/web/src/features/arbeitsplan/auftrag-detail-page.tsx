@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Copy, Download, FileSpreadsheet, Lock, Plus } from "lucide-react";
+import { ArrowLeft, Copy, Download, FileSpreadsheet, Lock, Plus, RefreshCw } from "lucide-react";
 import { PRIORITAET_LABELS } from "@schichtbuch/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { RequirePermission } from "@/features/auth/protected-route";
 import { AufgabePrioritaetBadge, AufgabeStatusBadge } from "./aufgabe-badges";
-import { useIhAuftrag, useMarkiereSapAbgeschlossen } from "./planung-queries";
+import {
+  useAktualisiereEasyFlow,
+  useIhAuftrag,
+  useMarkiereSapAbgeschlossen,
+} from "./planung-queries";
 import { exportHerunterladen } from "./planung-api";
 import { AufgabeFormDialog } from "./aufgabe-form-dialog";
 import { DuplizierenDialog } from "./duplizieren-dialog";
@@ -29,10 +33,22 @@ function Zeile({ label, wert }: { label: string; wert: React.ReactNode }) {
   );
 }
 
+/** Gestapeltes Feld (Label oben, mehrzeiliger Wert) für längere EasyFlow-Texte. */
+function Feld({ label, wert }: { label: string; wert: string | null }) {
+  if (!wert) return null;
+  return (
+    <div className="text-sm">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-0.5 whitespace-pre-wrap">{wert}</p>
+    </div>
+  );
+}
+
 export function AuftragDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: auftrag, isLoading, isError } = useIhAuftrag(id);
   const sapAbschluss = useMarkiereSapAbgeschlossen();
+  const efSync = useAktualisiereEasyFlow();
   const [formOpen, setFormOpen] = useState(false);
   const [duplizierenAufgabe, setDuplizierenAufgabe] = useState<AufgabeView | null>(null);
 
@@ -133,6 +149,43 @@ export function AuftragDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {auftrag.easyFlowTag && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+            <CardTitle className="text-base">EasyFlow · TAG {auftrag.easyFlowTag}</CardTitle>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={efSync.isPending}
+              onClick={() => id && efSync.mutate(id)}
+            >
+              <RefreshCw className={`mr-2 h-4 w-4 ${efSync.isPending ? "animate-spin" : ""}`} />
+              Aktualisieren
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {auftrag.efStoerung || auftrag.efUrsache || auftrag.efKorrektur ? (
+              <>
+                <Feld label="Störung (EasyFlow)" wert={auftrag.efStoerung} />
+                <Feld label="Ursache" wert={auftrag.efUrsache} />
+                <Feld label="Korrekturmaßnahme" wert={auftrag.efKorrektur} />
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {auftrag.efSynchronisiertAm
+                  ? "Keine EasyFlow-Daten zu diesem TAG gefunden."
+                  : "Noch nicht aus EasyFlow abgerufen – wird beim Öffnen/Import automatisch nachgeladen."}
+              </p>
+            )}
+            {auftrag.efSynchronisiertAm && (
+              <p className="text-xs text-muted-foreground">
+                Zuletzt abgeglichen: {formatDatum(auftrag.efSynchronisiertAm)}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

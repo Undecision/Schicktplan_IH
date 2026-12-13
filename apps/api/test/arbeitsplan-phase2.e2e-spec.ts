@@ -2,6 +2,7 @@ import { Prioritaet } from "@schichtbuch/shared";
 import { AufgabeStatus, type AuthenticatedUser } from "@schichtbuch/shared";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { IhAuftraegeService } from "../src/arbeitsplan/ih-auftraege.service";
+import { easyFlowAnreicherungStub } from "./support/easyflow-stub";
 import { AufgabenService } from "../src/arbeitsplan/aufgaben.service";
 import { RueckmeldungenService } from "../src/arbeitsplan/rueckmeldungen.service";
 import { ZeitbuchungenService } from "../src/arbeitsplan/zeitbuchungen.service";
@@ -17,7 +18,7 @@ describe("Arbeitsplan – Phase 2 (Benachrichtigungen D01 + Tagesübersicht, e2e
   const prisma = new PrismaService();
   const notificationsStub = { dispatch: async () => undefined } as unknown as NotificationsService;
   const benachrichtigungen = new BenachrichtigungenService(prisma, notificationsStub);
-  const ih = new IhAuftraegeService(prisma);
+  const ih = new IhAuftraegeService(prisma, easyFlowAnreicherungStub(prisma));
   const aufgaben = new AufgabenService(prisma, benachrichtigungen);
   const rueck = new RueckmeldungenService(prisma, benachrichtigungen);
   const zeit = new ZeitbuchungenService(prisma);
