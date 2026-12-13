@@ -21,6 +21,8 @@ import { ArbeitsplatzZuordnungController } from "./arbeitsplatz-zuordnung.contro
 import { ArbeitsplatzZuordnungService } from "./arbeitsplatz-zuordnung.service";
 import { EasyFlowAnreicherungService } from "./easyflow-anreicherung.service";
 import { IntegrationModule } from "../integration/integration.module";
+import { WochenplanController } from "./wochenplan.controller";
+import { WplImportService } from "./wpl-import.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -41,6 +43,7 @@ import { IntegrationModule } from "../integration/integration.module";
     ArbeitsplanAnhaengeController,
     SapImportController,
     ArbeitsplatzZuordnungController,
+    WochenplanController,
   ],
   providers: [
     IhAuftraegeService,
@@ -54,6 +57,7 @@ import { IntegrationModule } from "../integration/integration.module";
     SapImportService,
     ArbeitsplatzZuordnungService,
     EasyFlowAnreicherungService,
+    WplImportService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })

@@ -807,18 +807,23 @@ model ArbeitsplanAnhang {
 // Reine Datenmodell-Vorbereitung; Import-/Übergabe-Logik folgt mit U02/U04.
 // ===========================================================================
 
+/// Typ eines aus dem Wochenplan abgeleiteten Ereignisses (E16): W = Wartung,
+/// R = geplante Reparatur (laut WPL-Legende), S = Stillstand.
 enum WartungsereignisTyp {
   WARTUNG
-  REVISION
+  REPARATUR
+  STILLSTAND
 }
 
-/// WPL-Zellstatus (P=Produktion, S=Stillstand, W=Wartung, R=Revision), wie in
-/// der Excel-Quelle kodiert (Matrix-Farben: P grün, S rot, W gelb, R blau).
+/// WPL-Zellstatus wie in der Excel-Quelle kodiert (Legende Zeile 3):
+/// P = Produktion, S = Stillstand, W = Wartung, R = geplante Reparatur,
+/// U = Umbau. Matrix-Farben: P grün, S rot, W gelb, R blau, U grau.
 enum WplStatus {
   P
   S
   W
   R
+  U
 }
 
 enum VorlageTyp {
@@ -904,6 +909,11 @@ model Wartungsereignis {
   typ      WartungsereignisTyp
   beginn   DateTime
   ende     DateTime
+  /// Zelltexte der zusammengefassten WPL-Schichten (z. B. „IH-Wartung, Fa. …").
+  text     String?
+  /// false = im aktuellen Wochenplan nicht mehr enthalten (entfallen/verschoben).
+  /// Ereignisse werden nie gelöscht, damit Übergaben/Historie erhalten bleiben.
+  aktivImPlan Boolean @default(true)
 
   anlage             Anlage              @relation(fields: [anlageId], references: [id])
   wplZellen          WplZelle[]
@@ -912,6 +922,7 @@ model Wartungsereignis {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([anlageId, typ, beginn])
   @@index([anlageId])
   @@index([beginn])
   @@map("wartungsereignisse")
@@ -950,6 +961,7 @@ model WplZelle {
   wartungsereignis Wartungsereignis? @relation(fields: [wartungsereignisId], references: [id])
 
   @@index([wplImportId])
+  @@index([wplImportId, datum])
   @@index([anlageId, datum])
   @@index([wartungsereignisId])
   @@map("wpl_zellen")
