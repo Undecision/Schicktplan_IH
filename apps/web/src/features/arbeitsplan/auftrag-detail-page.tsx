@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Copy, Download, FileSpreadsheet, Lock, Plus } from "lucide-react";
+import { PRIORITAET_LABELS } from "@schichtbuch/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -75,8 +76,14 @@ export function AuftragDetailPage() {
             <Zeile label="Kurztext" wert={auftrag.kurztext} />
             {auftrag.easyFlowTag && <Zeile label="EasyFlow-TAG" wert={auftrag.easyFlowTag} />}
             <Zeile label="SAP-Status" wert={auftrag.sapStatus ?? "–"} />
+            <Zeile label="Verantw. Arbeitsplatz" wert={auftrag.verantwArbeitsplatz ?? "–"} />
             <Zeile label="Fachbereich" wert={auftrag.fachbereich?.name ?? "–"} />
+            <Zeile label="Gewerk" wert={auftrag.gewerk?.name ?? "–"} />
             <Zeile label="Produktionsbereich" wert={auftrag.produktionsbereich ?? "–"} />
+            <Zeile
+              label="SAP-Priorität"
+              wert={auftrag.sapPrioritaet ? PRIORITAET_LABELS[auftrag.sapPrioritaet] : "–"}
+            />
             <Zeile label="SAP abgeschlossen" wert={auftrag.sapAbgeschlossen ? "Ja" : "Nein"} />
             <Zeile label="Gebuchte Zeit" wert={formatDauer(auftrag.gebuchteMinuten)} />
           </CardContent>
@@ -197,6 +204,7 @@ export function AuftragDetailPage() {
         <AufgabeFormDialog
           ihAuftragId={id}
           vorgabeFachbereichId={auftrag.fachbereich?.id ?? null}
+          vorgabePrioritaet={auftrag.sapPrioritaet ?? undefined}
           open={formOpen}
           onOpenChange={setFormOpen}
         />

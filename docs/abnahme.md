@@ -118,6 +118,16 @@ Einlesen der SAP-„Dynamischen Listenausgabe" (pipe-/strichgetrenntes Textforma
 - **Frontend**: „SAP-Import" in der Planung (Datei-Upload, Ergebnisanzeige
   neu/aktualisiert/Fehler/übersprungen, letzte Läufe).
 
+- **Priorität & Zuordnung**: Die SAP-Priorität (P-Spalte: 1→Kritisch, 2→Hoch,
+  3→Normal) wird am IH-Auftrag gespeichert (`sapPrioritaet`) und dient als
+  Vorbelegung bei der Aufgabenanlage (dort weiterhin anpassbar). Der rohe
+  verantwortliche Arbeitsplatz (VerArbPl) wird gespeichert und im Auftragsdetail
+  angezeigt. Über die Tabelle **Arbeitsplatz-Zuordnung** (`sap_arbeitsplatz_zuordnungen`,
+  E20/U09) werden Fachbereich und Gewerk automatisch zugeordnet (längstes
+  passendes Präfix, z. B. deckt „TS-EL" alle „TS-EL-…" ab); die Tabelle füllt
+  sich beim Import automatisch mit den vorkommenden Arbeitsplätzen und ist in der
+  Planung pflegbar (inkl. manuellem Ergänzen von Codes).
+
 Offen: WPL-Import (U02), zeitgesteuerter Import-Pfad (U12).
 
 Die vollständige Tabelle AT-37–65 (Entscheidungsprotokoll) wird mit den jeweiligen

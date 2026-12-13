@@ -17,6 +17,8 @@ import { ArbeitsplanAnhaengeService } from "./arbeitsplan-anhaenge.service";
 import { VirusScanService } from "../anhaenge/virus-scan.service";
 import { SapImportController } from "./sap-import.controller";
 import { SapImportService } from "./sap-import.service";
+import { ArbeitsplatzZuordnungController } from "./arbeitsplatz-zuordnung.controller";
+import { ArbeitsplatzZuordnungService } from "./arbeitsplatz-zuordnung.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -36,6 +38,7 @@ import { SapImportService } from "./sap-import.service";
     ExportController,
     ArbeitsplanAnhaengeController,
     SapImportController,
+    ArbeitsplatzZuordnungController,
   ],
   providers: [
     IhAuftraegeService,
@@ -47,6 +50,7 @@ import { SapImportService } from "./sap-import.service";
     ArbeitsplanAnhaengeService,
     VirusScanService,
     SapImportService,
+    ArbeitsplatzZuordnungService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })

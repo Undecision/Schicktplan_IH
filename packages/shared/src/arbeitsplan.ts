@@ -285,6 +285,24 @@ export interface SapImportErgebnis {
   fehler: SapImportFehler[];
 }
 
+// --- Arbeitsplatz-Zuordnung (SAP VerArbPl → Fachbereich/Gewerk, E20/U09) ----
+
+export interface ArbeitsplatzZuordnung {
+  id: string;
+  arbeitsplatz: string;
+  fachbereichId: string | null;
+  fachbereichName: string | null;
+  gewerkId: string | null;
+  gewerkName: string | null;
+  aktiv: boolean;
+}
+
+export interface UpdateArbeitsplatzZuordnungRequest {
+  fachbereichId?: string | null;
+  gewerkId?: string | null;
+  aktiv?: boolean;
+}
+
 export interface ImportProtokollListItem {
   id: string;
   art: "SAP" | "WPL";

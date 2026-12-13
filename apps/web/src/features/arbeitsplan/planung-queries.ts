@@ -6,17 +6,22 @@ import type {
   IhAuftragFilter,
   RueckmeldungFilter,
 } from "@schichtbuch/shared";
+import type { UpdateArbeitsplatzZuordnungRequest } from "@schichtbuch/shared";
 import {
   createAufgabe,
   createIhAuftrag,
+  createZuordnung,
   duplizierenAufgabe,
   fetchFachbereiche,
+  fetchGewerke,
   fetchIhAuftrag,
   fetchIhAuftraege,
   fetchImportProtokolle,
   fetchRueckmeldungsUebersicht,
+  fetchZuordnungen,
   importSap,
   markiereSapAbgeschlossen,
+  updateZuordnung,
 } from "./planung-api";
 
 const PLANUNG_KEY = ["arbeitsplan", "planung"];
@@ -38,6 +43,33 @@ export function useIhAuftrag(id: string | undefined) {
 
 export function useFachbereiche() {
   return useQuery({ queryKey: ["fachbereiche"], queryFn: fetchFachbereiche });
+}
+
+export function useGewerke() {
+  return useQuery({ queryKey: ["gewerke"], queryFn: fetchGewerke });
+}
+
+const ZUORDNUNG_KEY = [...PLANUNG_KEY, "arbeitsplatz-zuordnungen"];
+
+export function useZuordnungen() {
+  return useQuery({ queryKey: ZUORDNUNG_KEY, queryFn: fetchZuordnungen });
+}
+
+export function useCreateZuordnung() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (arbeitsplatz: string) => createZuordnung(arbeitsplatz),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ZUORDNUNG_KEY }),
+  });
+}
+
+export function useUpdateZuordnung() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateArbeitsplatzZuordnungRequest }) =>
+      updateZuordnung(id, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ZUORDNUNG_KEY }),
+  });
 }
 
 export function useRueckmeldungsUebersicht(filter: RueckmeldungFilter) {

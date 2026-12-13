@@ -146,6 +146,8 @@ model Gewerk {
   berichte           Schichtbericht[]
   uebergaben         Schichtuebergabe[]
   arbeitsanweisungen Arbeitsanweisung[]
+  sapZuordnungen     SapArbeitsplatzZuordnung[]
+  ihAuftraege        IhAuftrag[]
 
   @@map("gewerke")
 }
@@ -169,6 +171,7 @@ model Fachbereich {
   arbeitsanweisungen Arbeitsanweisung[]
   ihAuftraege        IhAuftrag[]
   aufgaben           Aufgabe[]
+  sapZuordnungen     SapArbeitsplatzZuordnung[]
 
   @@map("fachbereiche")
 }
@@ -576,10 +579,18 @@ model IhAuftrag {
   /// Anlagenzuordnung (E3) – Grundlage für Wartung/Wochenplan (Phase 4).
   anlageId                String?         @db.Uuid
   produktionsbereich      String?
+  /// Aus SAP übernommene Priorität – dient als Vorbelegung bei der
+  /// Aufgabenanlage, die Aufgabe selbst bleibt anpassbar.
+  sapPrioritaet           Prioritaet?
+  /// Verantwortlicher Arbeitsplatz aus SAP (roh, z. B. „TS-EL-BG") – Anzeige.
+  verantwArbeitsplatz     String?
+  /// Automatisch aus dem Arbeitsplatz zugeordnetes Gewerk (E20).
+  gewerkId                String?         @db.Uuid
 
   technischerPlatz TechnischerPlatz? @relation(fields: [technischerPlatzId], references: [id])
   fachbereich      Fachbereich?      @relation(fields: [fachbereichId], references: [id])
   anlage           Anlage?           @relation(fields: [anlageId], references: [id])
+  gewerk           Gewerk?           @relation(fields: [gewerkId], references: [id])
   aufgaben         Aufgabe[]
 
   createdAt DateTime  @default(now())
@@ -588,6 +599,7 @@ model IhAuftrag {
 
   @@index([technischerPlatzId])
   @@index([fachbereichId])
+  @@index([gewerkId])
   @@index([anlageId])
   @@index([offen])
   @@index([sapAbgeschlossen])
@@ -1022,6 +1034,26 @@ model BenutzerEinstellung {
 
   @@unique([userId, key])
   @@map("benutzer_einstellungen")
+}
+
+/// Zuordnung SAP-„verantwortlicher Arbeitsplatz" → Fachbereich/Gewerk (E20/U09).
+/// `arbeitsplatz` ist ein Präfix oder vollständiger Code (z. B. „TS-EL"); beim
+/// Import gewinnt die längste passende Zuordnung (längstes Präfix). Leere
+/// Zielfelder = noch nicht zugeordnet.
+model SapArbeitsplatzZuordnung {
+  id            String  @id @default(uuid()) @db.Uuid
+  arbeitsplatz  String  @unique
+  fachbereichId String? @db.Uuid
+  gewerkId      String? @db.Uuid
+  aktiv         Boolean @default(true)
+
+  fachbereich Fachbereich? @relation(fields: [fachbereichId], references: [id])
+  gewerk      Gewerk?      @relation(fields: [gewerkId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sap_arbeitsplatz_zuordnungen")
 }
 
 /// Globale App-Einstellungen als Key-Value (P: konfigurierbare UI). Aktuell

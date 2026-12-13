@@ -103,6 +103,7 @@ export class IhAuftraegeService {
         },
         technischerPlatz: true,
         fachbereich: true,
+        gewerk: true,
       },
     });
     if (!auftrag) throw new NotFoundException("IH-Auftrag nicht gefunden.");

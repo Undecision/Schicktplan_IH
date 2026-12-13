@@ -90,7 +90,12 @@ export interface MeineAufgabenResponse {
 export interface IhAuftragDetail extends IhAuftragView {
   langtextLokal: string | null;
   fachbereich: Referenz | null;
+  gewerk: Referenz | null;
   technischerPlatz: (Referenz & { code: string }) | null;
+  /** Verantwortlicher Arbeitsplatz aus SAP (roh, z. B. „TS-EL-BG"). */
+  verantwArbeitsplatz: string | null;
+  /** Aus SAP übernommene Priorität (Vorbelegung für neue Aufgaben). */
+  sapPrioritaet: Prioritaet | null;
   aufgaben: AufgabeView[];
   hatKonflikt: boolean;
   gebuchteMinuten: number;

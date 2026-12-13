@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Search, Upload } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Upload,
+} from "lucide-react";
 import type { IhAuftragFilter } from "@schichtbuch/shared";
 import {
   Table,
@@ -18,6 +26,7 @@ import { RequirePermission } from "@/features/auth/protected-route";
 import { useIhAuftraege } from "./planung-queries";
 import { IhAuftragFormDialog } from "./ih-auftrag-form-dialog";
 import { SapImportDialog } from "./sap-import-dialog";
+import { ArbeitsplatzZuordnungDialog } from "./arbeitsplatz-zuordnung-dialog";
 import { formatDatum } from "./format";
 
 export function AuftragsuebersichtPage() {
@@ -28,6 +37,7 @@ export function AuftragsuebersichtPage() {
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [zuordnungOpen, setZuordnungOpen] = useState(false);
 
   useEffect(() => {
     const h = setTimeout(() => setSuche(suchInput.trim()), 300);
@@ -72,6 +82,11 @@ export function AuftragsuebersichtPage() {
           </label>
         </div>
         <div className="flex items-center gap-2">
+          <RequirePermission permission="arbeitsplan:import:sap">
+            <Button variant="outline" onClick={() => setZuordnungOpen(true)}>
+              <SlidersHorizontal className="mr-2 h-4 w-4" /> Arbeitsplatz-Zuordnung
+            </Button>
+          </RequirePermission>
           <RequirePermission permission="arbeitsplan:import:sap">
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <Upload className="mr-2 h-4 w-4" /> SAP-Import
@@ -176,6 +191,7 @@ export function AuftragsuebersichtPage() {
 
       <IhAuftragFormDialog open={formOpen} onOpenChange={setFormOpen} />
       <SapImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <ArbeitsplatzZuordnungDialog open={zuordnungOpen} onOpenChange={setZuordnungOpen} />
     </div>
   );
 }

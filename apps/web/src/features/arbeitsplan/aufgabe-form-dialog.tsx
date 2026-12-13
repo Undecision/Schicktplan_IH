@@ -44,11 +44,13 @@ type FormWerte = z.infer<typeof schema>;
 export function AufgabeFormDialog({
   ihAuftragId,
   vorgabeFachbereichId,
+  vorgabePrioritaet,
   open,
   onOpenChange,
 }: {
   ihAuftragId: string;
   vorgabeFachbereichId?: string | null;
+  vorgabePrioritaet?: Prioritaet;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -68,7 +70,7 @@ export function AufgabeFormDialog({
   } = useForm<FormWerte>({
     resolver: zodResolver(schema),
     defaultValues: {
-      prioritaet: Prioritaet.NORMAL,
+      prioritaet: vorgabePrioritaet ?? Prioritaet.NORMAL,
       fachbereichId: vorgabeFachbereichId ?? "",
     },
   });
@@ -93,7 +95,10 @@ export function AufgabeFormDialog({
   const nameVon = (id: string) => benutzerOptionen.find((o) => o.value === id)?.label ?? id;
 
   const schliessen = () => {
-    reset({ prioritaet: Prioritaet.NORMAL, fachbereichId: vorgabeFachbereichId ?? "" });
+    reset({
+      prioritaet: vorgabePrioritaet ?? Prioritaet.NORMAL,
+      fachbereichId: vorgabeFachbereichId ?? "",
+    });
     setBeteiligte([]);
     onOpenChange(false);
   };

@@ -1,4 +1,5 @@
 import type {
+  ArbeitsplatzZuordnung,
   ArbeitsplanExportFormat,
   ArbeitsplanExportTyp,
   CreateAufgabeRequest,
@@ -11,6 +12,7 @@ import type {
   RueckmeldungFilter,
   RueckmeldungUebersichtItem,
   SapImportErgebnis,
+  UpdateArbeitsplatzZuordnungRequest,
 } from "@schichtbuch/shared";
 import { apiClient } from "@/lib/api-client";
 import type { AufgabeView, IhAuftragDetail, Referenz } from "./types";
@@ -81,6 +83,39 @@ export async function fetchImportProtokolle(): Promise<ImportProtokollListItem[]
 export async function fetchFachbereiche(): Promise<Referenz[]> {
   const { data } = await apiClient.get<{ id: string; name: string }[]>("/fachbereiche");
   return data.map((f) => ({ id: f.id, name: f.name }));
+}
+
+export async function fetchGewerke(): Promise<Referenz[]> {
+  const { data } = await apiClient.get<{ id: string; name: string }[]>("/gewerke");
+  return data.map((g) => ({ id: g.id, name: g.name }));
+}
+
+// --- Arbeitsplatz-Zuordnung (SAP VerArbPl → Fachbereich/Gewerk) -------------
+
+export async function fetchZuordnungen(): Promise<ArbeitsplatzZuordnung[]> {
+  const { data } = await apiClient.get<ArbeitsplatzZuordnung[]>(
+    "/arbeitsplan/arbeitsplatz-zuordnungen",
+  );
+  return data;
+}
+
+export async function createZuordnung(arbeitsplatz: string): Promise<ArbeitsplatzZuordnung> {
+  const { data } = await apiClient.post<ArbeitsplatzZuordnung>(
+    "/arbeitsplan/arbeitsplatz-zuordnungen",
+    { arbeitsplatz },
+  );
+  return data;
+}
+
+export async function updateZuordnung(
+  id: string,
+  payload: UpdateArbeitsplatzZuordnungRequest,
+): Promise<ArbeitsplatzZuordnung> {
+  const { data } = await apiClient.patch<ArbeitsplatzZuordnung>(
+    `/arbeitsplan/arbeitsplatz-zuordnungen/${id}`,
+    payload,
+  );
+  return data;
 }
 
 /** Lädt eine Export-Datei (D08) mit Auth-Header und stößt den Browser-Download an. */

@@ -8,6 +8,10 @@ import {
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseSapExport, type SapAuftragZeile } from "./sap-import.parser";
+import {
+  ArbeitsplatzZuordnungService,
+  type ZuordnungTreffer,
+} from "./arbeitsplatz-zuordnung.service";
 
 /**
  * SAP-Import (E7, U01): liest die „Dynamische Listenausgabe" ein und führt pro
@@ -20,7 +24,10 @@ import { parseSapExport, type SapAuftragZeile } from "./sap-import.parser";
 export class SapImportService {
   private readonly logger = new Logger(SapImportService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly zuordnung: ArbeitsplatzZuordnungService,
+  ) {}
 
   async importiere(
     user: AuthenticatedUser,
@@ -42,6 +49,14 @@ export class SapImportService {
       : [];
     const platzNachCode = new Map(plaetze.map((p) => [p.code, p.id]));
 
+    // Arbeitsplatz-Zuordnung (E20/U09): Tabelle mit vorkommenden Codes auffüllen
+    // und Auflöser (Fachbereich/Gewerk, längstes Präfix) laden.
+    const arbeitsplatzCodes = [
+      ...new Set(zeilen.map((z) => z.verantwortlicherArbeitsplatz).filter((c): c is string => !!c)),
+    ];
+    await this.zuordnung.sichereCodesAb(arbeitsplatzCodes);
+    const aufloesen = await this.zuordnung.ladeAufloeser();
+
     const fehler: SapImportFehler[] = parseFehler.map((f) => ({
       zeile: f.zeile,
       meldung: f.meldung,
@@ -58,6 +73,7 @@ export class SapImportService {
         const neu = await this.upsertAuftrag(
           zeile,
           platzNachCode.get(zeile.technischerPlatzCodeRoh ?? "") ?? null,
+          aufloesen(zeile.verantwortlicherArbeitsplatz),
         );
         if (erstmalig) {
           if (neu) anzahlNeu++;
@@ -121,6 +137,7 @@ export class SapImportService {
   private async upsertAuftrag(
     zeile: SapAuftragZeile,
     technischerPlatzId: string | null,
+    treffer: ZuordnungTreffer,
   ): Promise<boolean> {
     const vorhanden = await this.prisma.ihAuftrag.findUnique({
       where: { sapAuftragsnummer: zeile.sapAuftragsnummer },
@@ -138,13 +155,21 @@ export class SapImportService {
       technischerPlatzId,
       technischerPlatzCodeRoh: zeile.technischerPlatzCodeRoh,
       produktionsbereich: zeile.technischerPlatzBezeichnung,
+      sapPrioritaet: zeile.prioritaet,
+      verantwArbeitsplatz: zeile.verantwortlicherArbeitsplatz,
     };
+
+    // Fachbereich/Gewerk nur setzen, wenn eine Zuordnung greift – sonst beim
+    // Update eine manuell gepflegte Zuordnung NICHT überschreiben.
+    const zuordnungsFelder: { fachbereichId?: string; gewerkId?: string } = {};
+    if (treffer.fachbereichId) zuordnungsFelder.fachbereichId = treffer.fachbereichId;
+    if (treffer.gewerkId) zuordnungsFelder.gewerkId = treffer.gewerkId;
 
     if (vorhanden) {
       // langtextLokal/langtextQuelle bewusst NICHT im Update (AP-IH-002).
       await this.prisma.ihAuftrag.update({
         where: { sapAuftragsnummer: zeile.sapAuftragsnummer },
-        data: gemeinsam,
+        data: { ...gemeinsam, ...zuordnungsFelder },
       });
       return false;
     }
@@ -155,6 +180,7 @@ export class SapImportService {
         langtextLokal: zeile.kurztext,
         langtextQuelle: LangtextQuelle.SAP_KURZTEXT,
         ...gemeinsam,
+        ...zuordnungsFelder,
       },
     });
     return true;
