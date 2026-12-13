@@ -207,9 +207,12 @@ export interface IhAuftragListItem {
   technischerPlatzCode: string | null;
   technischerPlatzBezeichnung: string | null;
   fachbereichName: string | null;
+  gewerkName: string | null;
   anzahlAufgaben: number;
   anzahlOffeneAufgaben: number;
   hatKonflikt: boolean;
+  /** SAP-Erstellungsdatum (aus dem Import), sonst null. */
+  sapErstellungsdatum: string | null;
   createdAt: string;
 }
 

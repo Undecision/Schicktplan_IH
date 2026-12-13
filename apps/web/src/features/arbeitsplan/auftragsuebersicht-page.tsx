@@ -113,6 +113,7 @@ export function AuftragsuebersichtPage() {
                   <TableHead>Techn. Platz</TableHead>
                   <TableHead>Kurztext</TableHead>
                   <TableHead>Fachbereich</TableHead>
+                  <TableHead>Gewerk</TableHead>
                   <TableHead className="text-center">Aufgaben</TableHead>
                   <TableHead className="text-center">offen</TableHead>
                   <TableHead>SAP</TableHead>
@@ -122,7 +123,7 @@ export function AuftragsuebersichtPage() {
               <TableBody>
                 {data.items.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
                       Keine Aufträge gefunden.
                     </TableCell>
                   </TableRow>
@@ -151,6 +152,7 @@ export function AuftragsuebersichtPage() {
                     </TableCell>
                     <TableCell className="max-w-xs truncate">{a.kurztext}</TableCell>
                     <TableCell>{a.fachbereichName ?? "–"}</TableCell>
+                    <TableCell>{a.gewerkName ?? "–"}</TableCell>
                     <TableCell className="text-center">{a.anzahlAufgaben}</TableCell>
                     <TableCell className="text-center">{a.anzahlOffeneAufgaben}</TableCell>
                     <TableCell>
@@ -161,7 +163,7 @@ export function AuftragsuebersichtPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {formatDatum(a.createdAt)}
+                      {formatDatum(a.sapErstellungsdatum ?? a.createdAt)}
                     </TableCell>
                   </TableRow>
                 ))}

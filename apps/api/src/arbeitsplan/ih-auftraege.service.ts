@@ -66,6 +66,7 @@ export class IhAuftraegeService {
         take: pageSize,
         include: {
           fachbereich: { select: { name: true } },
+          gewerk: { select: { name: true } },
           technischerPlatz: { select: { code: true, bezeichnung: true } },
           aufgaben: { where: { deletedAt: null }, select: { status: true } },
         },
@@ -87,9 +88,11 @@ export class IhAuftraegeService {
         technischerPlatzCode: r.technischerPlatz?.code ?? r.technischerPlatzCodeRoh,
         technischerPlatzBezeichnung: r.technischerPlatz?.bezeichnung ?? r.produktionsbereich,
         fachbereichName: r.fachbereich?.name ?? null,
+        gewerkName: r.gewerk?.name ?? null,
         anzahlAufgaben: r.aufgaben.length,
         anzahlOffeneAufgaben: offene,
         hatKonflikt: r.sapAbgeschlossen && offene > 0,
+        sapErstellungsdatum: r.sapErstellungsdatum?.toISOString() ?? null,
         createdAt: r.createdAt.toISOString(),
       };
     });
