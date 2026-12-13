@@ -15,6 +15,8 @@ import { TagesuebersichtPage } from "@/features/arbeitsplan/tagesuebersicht-page
 import { AuftragsuebersichtPage } from "@/features/arbeitsplan/auftragsuebersicht-page";
 import { AuftragDetailPage } from "@/features/arbeitsplan/auftrag-detail-page";
 import { RueckmeldungsuebersichtPage } from "@/features/arbeitsplan/rueckmeldungsuebersicht-page";
+import { WartungPage } from "@/features/arbeitsplan/wartung-page";
+import { WartungDetailPage } from "@/features/arbeitsplan/wartung-detail-page";
 import { LoginPage } from "@/features/auth/login-page";
 import { ProfilePage } from "@/features/auth/profile-page";
 import { RequireAuth, RequirePermissionRoute } from "@/features/auth/protected-route";
@@ -147,6 +149,28 @@ export const router = createBrowserRouter([
           </RequirePermissionRoute>
         ),
         handle: { title: "Rückmeldungen", subtitle: "Werksweite Rückmeldungsübersicht" },
+      },
+      {
+        path: "arbeitsplan/wartung",
+        element: (
+          <RequirePermissionRoute
+            anyOf={["arbeitsplan:planung:read", "arbeitsplan:aufgaben:read:eigene"]}
+          >
+            <WartungPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Wartung", subtitle: "Wochenplan und anstehende Wartungen" },
+      },
+      {
+        path: "arbeitsplan/wartung/:id",
+        element: (
+          <RequirePermissionRoute
+            anyOf={["arbeitsplan:planung:read", "arbeitsplan:aufgaben:read:eigene"]}
+          >
+            <WartungDetailPage />
+          </RequirePermissionRoute>
+        ),
+        handle: { title: "Wartungsereignis", subtitle: "Aufgaben, Aufträge und Übergabe" },
       },
       {
         path: "admin",

@@ -23,6 +23,8 @@ import { EasyFlowAnreicherungService } from "./easyflow-anreicherung.service";
 import { IntegrationModule } from "../integration/integration.module";
 import { WochenplanController } from "./wochenplan.controller";
 import { WplImportService } from "./wpl-import.service";
+import { WartungController } from "./wartung.controller";
+import { WartungService } from "./wartung.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -44,6 +46,7 @@ import { WplImportService } from "./wpl-import.service";
     SapImportController,
     ArbeitsplatzZuordnungController,
     WochenplanController,
+    WartungController,
   ],
   providers: [
     IhAuftraegeService,
@@ -58,6 +61,7 @@ import { WplImportService } from "./wpl-import.service";
     ArbeitsplatzZuordnungService,
     EasyFlowAnreicherungService,
     WplImportService,
+    WartungService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })

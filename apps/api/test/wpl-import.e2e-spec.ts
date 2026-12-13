@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import type { AuthenticatedUser } from "@schichtbuch/shared";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { WplImportService } from "../src/arbeitsplan/wpl-import.service";
+import { WartungService } from "../src/arbeitsplan/wartung.service";
 
 /**
  * WPL-Import (U02, E16/E18) gegen echte PostgreSQL: Datei im Layout des
@@ -19,6 +20,8 @@ describe("Arbeitsplan – WPL-Import (e2e)", () => {
   const TAGE = ["2031-03-10", "2031-03-11", "2031-03-12"];
   let user: AuthenticatedUser;
   const protokolle: string[] = [];
+  const wartung = new WartungService(prisma);
+  const SAP = `9${RUN}01`;
 
   const serial = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000 + 25569;
 
@@ -90,12 +93,20 @@ describe("Arbeitsplan – WPL-Import (e2e)", () => {
       where: { importProtokollId: { in: protokolle } },
       select: { id: true },
     });
+    await prisma.aufgabe.deleteMany({ where: { ihAuftrag: { sapAuftragsnummer: SAP } } });
+    await prisma.ihAuftrag.deleteMany({ where: { sapAuftragsnummer: SAP } });
     await prisma.wplZelle.deleteMany({ where: { anlageId: { in: ids } } });
     await prisma.wartungsuebergabe.deleteMany({ where: { anlageId: { in: ids } } });
     await prisma.wartungsereignis.deleteMany({ where: { anlageId: { in: ids } } });
     await prisma.anlage.deleteMany({ where: { id: { in: ids } } });
     await prisma.wplImport.deleteMany({ where: { id: { in: importe.map((i) => i.id) } } });
     await prisma.importProtokoll.deleteMany({ where: { id: { in: protokolle } } });
+    // Testversionen waren „aktuell" – vorherigen Stand wiederherstellen.
+    if ((await prisma.wplImport.count({ where: { istAktuell: true } })) === 0) {
+      const letzte = await prisma.wplImport.findFirst({ orderBy: { createdAt: "desc" } });
+      if (letzte)
+        await prisma.wplImport.update({ where: { id: letzte.id }, data: { istAktuell: true } });
+    }
     await prisma.$disconnect();
   });
 
@@ -135,6 +146,48 @@ describe("Arbeitsplan – WPL-Import (e2e)", () => {
 
     const zellen = await prisma.wplZelle.count({ where: { wartungsereignisId: rep.id } });
     expect(zellen).toBe(3);
+  });
+
+  it("liefert Matrix, nächste Ereignisse mit Aufgabenzähler und Detail", async () => {
+    const anlageA = await prisma.anlage.findUniqueOrThrow({ where: { kennung: A } });
+    const fachbereich = await prisma.fachbereich.findFirstOrThrow({ select: { id: true } });
+    const auftrag = await prisma.ihAuftrag.create({
+      data: { sapAuftragsnummer: SAP, kurztext: "Lager tauschen", anlageId: anlageA.id },
+    });
+    await prisma.aufgabe.create({
+      data: {
+        ihAuftragId: auftrag.id,
+        kurztext: "Lager AGV tauschen",
+        beschreibung: "während Reparatur",
+        faelligkeit: new Date("2031-03-12T00:00:00Z"),
+        aktPlantermin: new Date("2031-03-12T00:00:00Z"),
+        fachbereichId: fachbereich.id,
+        erstellerId: user.id,
+      },
+    });
+
+    const matrix = await wartung.matrix("2031-03-12");
+    expect(matrix.von).toBe("2031-03-10"); // Montag
+    expect(matrix.kw).toBe(11);
+    const zeileA = matrix.anlagen.find((a) => a.kennung === A)!;
+    expect(zeileA.zellen).toHaveLength(9);
+    expect(zeileA.zellen.find((z) => z.datum === "2031-03-10" && z.schicht === "F")).toMatchObject({
+      status: "W",
+      text: "IH-Wartung",
+    });
+
+    const liste = await wartung.ereignisse({ ab: "2031-03-01T00:00:00Z", anlageId: anlageA.id });
+    expect(liste.map((e) => `${e.typ}:${e.anzahlAufgaben}`)).toEqual(["WARTUNG:0", "REPARATUR:1"]);
+    // Stillstand nur auf Wunsch
+    const mitStillstand = await wartung.ereignisse({
+      ab: "2031-03-01T00:00:00Z",
+      typen: ["STILLSTAND"],
+    });
+    expect(mitStillstand.some((e) => e.anlageKennung === B)).toBe(true);
+
+    const detail = await wartung.ereignis(liste[1]!.id);
+    expect(detail.aufgabenImZeitraum.map((a) => a.kurztext)).toEqual(["Lager AGV tauschen"]);
+    expect(detail.offeneIhAuftraege.map((a) => a.sapAuftragsnummer)).toEqual([SAP]);
   });
 
   it("erkennt Änderungen: aktualisiert, entfallen (mit Konfliktwarnung), versioniert", async () => {

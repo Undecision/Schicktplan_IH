@@ -13,6 +13,7 @@ import {
   CalendarClock,
   ClipboardPen,
   MessagesSquare,
+  CalendarRange,
 } from "lucide-react";
 import type { PermissionKey } from "@schichtbuch/shared";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,12 @@ const navItems: NavItem[] = [
     label: "Rückmeldungen",
     icon: MessagesSquare,
     permission: "arbeitsplan:planung:read",
+  },
+  {
+    to: "/arbeitsplan/wartung",
+    label: "Wartung",
+    icon: CalendarRange,
+    anyPermissions: ["arbeitsplan:planung:read", "arbeitsplan:aufgaben:read:eigene"],
   },
   { to: "/uebergabe", label: "Übergabe", icon: ArrowLeftRight },
   { to: "/berichte", label: "Berichte", icon: BarChart3 },
