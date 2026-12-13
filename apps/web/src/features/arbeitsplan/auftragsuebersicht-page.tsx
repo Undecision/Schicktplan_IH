@@ -110,6 +110,7 @@ export function AuftragsuebersichtPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>SAP-Auftrag</TableHead>
+                  <TableHead>Techn. Platz</TableHead>
                   <TableHead>Kurztext</TableHead>
                   <TableHead>Fachbereich</TableHead>
                   <TableHead className="text-center">Aufgaben</TableHead>
@@ -121,7 +122,7 @@ export function AuftragsuebersichtPage() {
               <TableBody>
                 {data.items.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                       Keine Aufträge gefunden.
                     </TableCell>
                   </TableRow>
@@ -141,6 +142,12 @@ export function AuftragsuebersichtPage() {
                           />
                         )}
                       </Link>
+                    </TableCell>
+                    <TableCell
+                      className="whitespace-nowrap"
+                      title={a.technischerPlatzBezeichnung ?? undefined}
+                    >
+                      {a.technischerPlatzCode ?? "–"}
                     </TableCell>
                     <TableCell className="max-w-xs truncate">{a.kurztext}</TableCell>
                     <TableCell>{a.fachbereichName ?? "–"}</TableCell>

@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { AufgabeStatus, type CreateRueckmeldungRequest } from "@schichtbuch/shared";
+import {
+  AufgabeStatus,
+  type CreateRueckmeldungRequest,
+  type UpdateRueckmeldungRequest,
+} from "@schichtbuch/shared";
 import {
   IsEnum,
   IsISO8601,
@@ -40,6 +44,20 @@ export class CreateRueckmeldungDto implements CreateRueckmeldungRequest {
 
   @ApiPropertyOptional({ description: "Pflicht bei NICHT_MOEGLICH." })
   @IsOptional()
+  @IsString()
+  grund?: string | null;
+}
+
+export class UpdateRueckmeldungDto implements UpdateRueckmeldungRequest {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  text?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsString()
   grund?: string | null;
 }

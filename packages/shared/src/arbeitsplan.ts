@@ -106,6 +106,12 @@ export interface CreateAufgabeRequest {
   faelligkeit: string;
 }
 
+/** Nachträgliche Korrektur einer Rückmeldung (Text/Begründung). */
+export interface UpdateRueckmeldungRequest {
+  text?: string;
+  grund?: string | null;
+}
+
 export interface CreateRueckmeldungRequest {
   text: string;
   statusEntscheidung: AufgabeStatus;
@@ -162,6 +168,8 @@ export interface ZeitbuchungTagesPosition {
   aufgabeId: string;
   aufgabenNummer: string;
   kurztext: string;
+  /** SAP-Auftragsnummer des zugehörigen IH-Auftrags (zum Anzeigen/Kopieren). */
+  sapAuftragsnummer: string;
   beginn: string;
   ende: string;
   dauerMinuten5: number;
@@ -196,6 +204,8 @@ export interface IhAuftragListItem {
   sapAbgeschlossen: boolean;
   offen: boolean;
   produktionsbereich: string | null;
+  technischerPlatzCode: string | null;
+  technischerPlatzBezeichnung: string | null;
   fachbereichName: string | null;
   anzahlAufgaben: number;
   anzahlOffeneAufgaben: number;

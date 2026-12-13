@@ -3,6 +3,7 @@ import type {
   CreateRueckmeldungRequest,
   CreateZeitbuchungRequest,
   KorrekturZeitbuchungRequest,
+  UpdateRueckmeldungRequest,
   ZeitbuchungTagesuebersicht,
 } from "@schichtbuch/shared";
 import { apiClient } from "@/lib/api-client";
@@ -23,6 +24,13 @@ export async function createRueckmeldung(
   payload: CreateRueckmeldungRequest,
 ): Promise<void> {
   await apiClient.post(`/arbeitsplan/aufgaben/${aufgabeId}/rueckmeldungen`, payload);
+}
+
+export async function updateRueckmeldung(
+  rueckmeldungId: string,
+  payload: UpdateRueckmeldungRequest,
+): Promise<void> {
+  await apiClient.patch(`/arbeitsplan/rueckmeldungen/${rueckmeldungId}`, payload);
 }
 
 export async function createZeitbuchung(

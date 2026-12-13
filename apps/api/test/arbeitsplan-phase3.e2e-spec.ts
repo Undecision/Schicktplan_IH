@@ -1,3 +1,4 @@
+import { ForbiddenException } from "@nestjs/common";
 import { Prioritaet } from "@schichtbuch/shared";
 import { AufgabeStatus, type AuthenticatedUser } from "@schichtbuch/shared";
 import { PrismaService } from "../src/prisma/prisma.service";
@@ -155,5 +156,29 @@ describe("Arbeitsplan – Phase 3 (Planung: Übersicht, Duplizieren, Rückmeldun
     expect(seite.items.length).toBeGreaterThanOrEqual(1);
     expect(seite.items.every((i) => i.statusEntscheidung === "NICHT_MOEGLICH")).toBe(true);
     expect(seite.items[0].sapAuftragsnummer).toBe(auftrag.sapAuftragsnummer);
+  });
+
+  it("Rückmeldung ändern: Autor darf Text/Grund korrigieren, Fremde ohne manage nicht", async () => {
+    const auftrag = await neuerAuftrag();
+    const a = await neueAufgabe(auftrag.id);
+    const r = await rueck.create(maA, a.id, {
+      text: "Tippfheler",
+      statusEntscheidung: AufgabeStatus.NICHT_ERLEDIGT,
+    });
+
+    // Fremder ohne manage darf nicht.
+    await expect(rueck.aktualisiere(planer, r.id, { text: "x" })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+
+    // Autor darf; Status bleibt unverändert.
+    const geaendert = await rueck.aktualisiere(maA, r.id, { text: "Tippfehler korrigiert" });
+    expect(geaendert.text).toBe("Tippfehler korrigiert");
+    expect(geaendert.statusEntscheidung).toBe("NICHT_ERLEDIGT");
+
+    // Planung (manage) darf fremde Rückmeldung ändern.
+    const planerManage = user(planer.id, ["arbeitsplan:aufgaben:manage"]);
+    const durchPlanung = await rueck.aktualisiere(planerManage, r.id, { grund: "Korrektur" });
+    expect(durchPlanung.grund).toBe("Korrektur");
   });
 });

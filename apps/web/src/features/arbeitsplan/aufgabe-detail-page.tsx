@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Clock, MessageSquarePlus, Timer } from "lucide-react";
-import { AUFGABE_STATUS_LABELS, istOffenerStatus } from "@schichtbuch/shared";
+import { ArrowLeft, BookText, Clock, MessageSquarePlus, Pencil, Timer } from "lucide-react";
+import { istOffenerStatus } from "@schichtbuch/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -9,8 +9,12 @@ import { AufgabePrioritaetBadge, AufgabeStatusBadge } from "./aufgabe-badges";
 import { useAufgabe } from "./queries";
 import { RueckmeldeDialog } from "./rueckmelde-dialog";
 import { ZeitbuchungDialog } from "./zeitbuchung-dialog";
+import { ZeitbuchungKorrekturDialog } from "./zeitbuchung-korrektur-dialog";
+import { RueckmeldungEditDialog } from "./rueckmeldung-edit-dialog";
+import { SchichtbuchAusRueckmeldungDialog } from "./schichtbuch-aus-rueckmeldung-dialog";
 import { ArbeitsplanAnhaenge } from "./arbeitsplan-anhaenge";
 import { formatDatum, formatDatumZeit, formatDauer, formatZeit } from "./format";
+import type { RueckmeldungView, ZeitbuchungView } from "./types";
 
 function Zeile({ label, wert }: { label: string; wert: React.ReactNode }) {
   return (
@@ -26,6 +30,11 @@ export function AufgabeDetailPage() {
   const { data: aufgabe, isLoading, isError } = useAufgabe(id);
   const [rueckOpen, setRueckOpen] = useState(false);
   const [zeitOpen, setZeitOpen] = useState(false);
+  const [korrekturBuchung, setKorrekturBuchung] = useState<ZeitbuchungView | null>(null);
+  const [editRueckmeldung, setEditRueckmeldung] = useState<RueckmeldungView | null>(null);
+  const [schichtbuchRueckmeldung, setSchichtbuchRueckmeldung] = useState<RueckmeldungView | null>(
+    null,
+  );
 
   if (isLoading) return <p className="text-muted-foreground">Lädt…</p>;
   if (isError || !aufgabe)
@@ -90,15 +99,19 @@ export function AufgabeDetailPage() {
           </CardHeader>
           <CardContent>
             <Zeile label="SAP-Auftrag" wert={aufgabe.ihAuftrag.sapAuftragsnummer} />
-            {aufgabe.ihAuftrag.easyFlowTag && (
-              <Zeile label="EasyFlow-TAG" wert={aufgabe.ihAuftrag.easyFlowTag} />
-            )}
+            <Zeile label="EasyFlow-TAG" wert={aufgabe.ihAuftrag.easyFlowTag ?? "–"} />
             <Zeile label="SAP-Status" wert={aufgabe.ihAuftrag.sapStatus ?? "–"} />
             <Zeile
               label="SAP abgeschlossen"
               wert={aufgabe.ihAuftrag.sapAbgeschlossen ? "Ja" : "Nein"}
             />
             <Zeile label="Fachbereich" wert={aufgabe.fachbereich.name} />
+            <div className="mt-2 border-t border-border pt-2">
+              <p className="text-xs text-muted-foreground">SAP-Kopftext</p>
+              <p className="whitespace-pre-wrap text-sm">
+                {aufgabe.ihAuftrag.langtextLokal || aufgabe.ihAuftrag.kurztext || "–"}
+              </p>
+            </div>
           </CardContent>
         </Card>
 
@@ -155,11 +168,22 @@ export function AufgabeDetailPage() {
               {aufgabe.zeitbuchungen
                 .filter((z) => z.gueltig)
                 .map((z) => (
-                  <div key={z.id} className="flex justify-between text-sm">
+                  <div key={z.id} className="flex items-center justify-between gap-2 text-sm">
                     <span>
                       {formatDatum(z.beginn)} · {formatZeit(z.beginn)}–{formatZeit(z.ende)}
                     </span>
-                    <span className="font-medium">{formatDauer(z.dauerMinuten5)}</span>
+                    <span className="flex items-center gap-1">
+                      <span className="font-medium">{formatDauer(z.dauerMinuten5)}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        title="Korrigieren"
+                        onClick={() => setKorrekturBuchung(z)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </span>
                   </div>
                 ))}
             </div>
@@ -179,10 +203,26 @@ export function AufgabeDetailPage() {
               {aufgabe.rueckmeldungen.map((r) => (
                 <li key={r.id} className="border-l-2 border-border pl-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {AUFGABE_STATUS_LABELS[r.statusEntscheidung]}
-                    </span>
+                    <AufgabeStatusBadge status={r.statusEntscheidung} />
                     <span>{formatDatumZeit(r.createdAt)}</span>
+                    <span className="ml-auto flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2"
+                        onClick={() => setEditRueckmeldung(r)}
+                      >
+                        <Pencil className="mr-1 h-3.5 w-3.5" /> Ändern
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2"
+                        onClick={() => setSchichtbuchRueckmeldung(r)}
+                      >
+                        <BookText className="mr-1 h-3.5 w-3.5" /> Schichtbuch
+                      </Button>
+                    </span>
                   </div>
                   <p className="mt-0.5 whitespace-pre-wrap text-sm">{r.text}</p>
                   {r.grund && <p className="text-xs text-muted-foreground">Grund: {r.grund}</p>}
@@ -209,6 +249,19 @@ export function AufgabeDetailPage() {
           <ZeitbuchungDialog aufgabeId={id} open={zeitOpen} onOpenChange={setZeitOpen} />
         </>
       )}
+      <ZeitbuchungKorrekturDialog
+        buchung={korrekturBuchung}
+        onOpenChange={(o) => !o && setKorrekturBuchung(null)}
+      />
+      <RueckmeldungEditDialog
+        rueckmeldung={editRueckmeldung}
+        onOpenChange={(o) => !o && setEditRueckmeldung(null)}
+      />
+      <SchichtbuchAusRueckmeldungDialog
+        aufgabe={aufgabe}
+        rueckmeldung={schichtbuchRueckmeldung}
+        onOpenChange={(o) => !o && setSchichtbuchRueckmeldung(null)}
+      />
     </div>
   );
 }

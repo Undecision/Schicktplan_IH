@@ -121,7 +121,16 @@ export class ZeitbuchungenService {
         beginn: { gte: tagStart, lt: tagEnde },
       },
       orderBy: { beginn: "asc" },
-      include: { aufgabe: { select: { id: true, aufgabenNummer: true, kurztext: true } } },
+      include: {
+        aufgabe: {
+          select: {
+            id: true,
+            aufgabenNummer: true,
+            kurztext: true,
+            ihAuftrag: { select: { sapAuftragsnummer: true } },
+          },
+        },
+      },
     });
 
     const positionen = buchungen.map((b) => ({
@@ -129,6 +138,7 @@ export class ZeitbuchungenService {
       aufgabeId: b.aufgabeId,
       aufgabenNummer: b.aufgabe.aufgabenNummer,
       kurztext: b.aufgabe.kurztext,
+      sapAuftragsnummer: b.aufgabe.ihAuftrag.sapAuftragsnummer,
       beginn: b.beginn.toISOString(),
       ende: b.ende.toISOString(),
       dauerMinuten5: b.dauerMinuten5,

@@ -62,6 +62,7 @@ export class IhAuftraegeService {
         take: pageSize,
         include: {
           fachbereich: { select: { name: true } },
+          technischerPlatz: { select: { code: true, bezeichnung: true } },
           aufgaben: { where: { deletedAt: null }, select: { status: true } },
         },
       }),
@@ -79,6 +80,8 @@ export class IhAuftraegeService {
         sapAbgeschlossen: r.sapAbgeschlossen,
         offen: r.offen,
         produktionsbereich: r.produktionsbereich,
+        technischerPlatzCode: r.technischerPlatz?.code ?? r.technischerPlatzCodeRoh,
+        technischerPlatzBezeichnung: r.technischerPlatz?.bezeichnung ?? r.produktionsbereich,
         fachbereichName: r.fachbereich?.name ?? null,
         anzahlAufgaben: r.aufgaben.length,
         anzahlOffeneAufgaben: offene,

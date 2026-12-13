@@ -3,9 +3,11 @@ import type {
   CreateRueckmeldungRequest,
   CreateZeitbuchungRequest,
   KorrekturZeitbuchungRequest,
+  UpdateRueckmeldungRequest,
 } from "@schichtbuch/shared";
 import {
   createRueckmeldung,
+  updateRueckmeldung,
   createZeitbuchung,
   fetchAufgabe,
   fetchBenachrichtigungen,
@@ -51,6 +53,15 @@ export function useCreateRueckmeldung(aufgabeId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateRueckmeldungRequest) => createRueckmeldung(aufgabeId, payload),
+    onSuccess: () => invalidateAufgaben(queryClient),
+  });
+}
+
+export function useUpdateRueckmeldung() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateRueckmeldungRequest }) =>
+      updateRueckmeldung(id, payload),
     onSuccess: () => invalidateAufgaben(queryClient),
   });
 }

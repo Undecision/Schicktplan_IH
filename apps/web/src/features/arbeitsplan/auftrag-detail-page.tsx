@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Copy, Download, FileSpreadsheet, Lock, Plus } from "lucide-react";
 import { PRIORITAET_LABELS } from "@schichtbuch/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,14 +13,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { RequirePermission } from "@/features/auth/protected-route";
 import { AufgabePrioritaetBadge, AufgabeStatusBadge } from "./aufgabe-badges";
-import {
-  useDuplizierenAufgabe,
-  useIhAuftrag,
-  useMarkiereSapAbgeschlossen,
-} from "./planung-queries";
+import { useIhAuftrag, useMarkiereSapAbgeschlossen } from "./planung-queries";
 import { exportHerunterladen } from "./planung-api";
 import { AufgabeFormDialog } from "./aufgabe-form-dialog";
+import { DuplizierenDialog } from "./duplizieren-dialog";
 import { formatDatum, formatDauer } from "./format";
+import type { AufgabeView } from "./types";
 
 function Zeile({ label, wert }: { label: string; wert: React.ReactNode }) {
   return (
@@ -33,22 +31,14 @@ function Zeile({ label, wert }: { label: string; wert: React.ReactNode }) {
 
 export function AuftragDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { data: auftrag, isLoading, isError } = useIhAuftrag(id);
   const sapAbschluss = useMarkiereSapAbgeschlossen();
-  const duplizieren = useDuplizierenAufgabe();
   const [formOpen, setFormOpen] = useState(false);
+  const [duplizierenAufgabe, setDuplizierenAufgabe] = useState<AufgabeView | null>(null);
 
   if (isLoading) return <p className="text-muted-foreground">Lädt…</p>;
   if (isError || !auftrag)
     return <p className="text-destructive">Der Auftrag konnte nicht geladen werden.</p>;
-
-  const dupliziere = (aufgabeId: string) => {
-    duplizieren.mutate(
-      { id: aufgabeId, payload: {} },
-      { onSuccess: (neu) => navigate(`/arbeitsplan/aufgaben/${neu.id}`) },
-    );
-  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -186,8 +176,7 @@ export function AuftragDetailPage() {
                         variant="ghost"
                         size="icon"
                         aria-label="Duplizieren"
-                        disabled={duplizieren.isPending}
-                        onClick={() => dupliziere(a.id)}
+                        onClick={() => setDuplizierenAufgabe(a)}
                       >
                         <Copy className="h-4 w-4" />
                       </Button>
@@ -209,6 +198,10 @@ export function AuftragDetailPage() {
           onOpenChange={setFormOpen}
         />
       )}
+      <DuplizierenDialog
+        aufgabe={duplizierenAufgabe}
+        onOpenChange={(o) => !o && setDuplizierenAufgabe(null)}
+      />
     </div>
   );
 }

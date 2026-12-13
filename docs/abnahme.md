@@ -132,6 +132,25 @@ Einlesen der SAP-„Dynamischen Listenausgabe" (pipe-/strichgetrenntes Textforma
 
 Offen: WPL-Import (U02), zeitgesteuerter Import-Pfad (U12).
 
+## Modul „Arbeitsplan" – Folge-Anpassungen (Nutzer-Feedback)
+
+- **Aufgabendetail**: SAP-Kopftext (Langtext/Kurztext des IH-Auftrags) und
+  EasyFlow-TAG werden angezeigt.
+- **Korrekturen nach Abschluss**: Zeitbuchungen sind über „Korrigieren" (E15,
+  neue Version, Altwert bleibt) änderbar; Rückmeldungstext/-begründung über eine
+  Korrektur (`PATCH /arbeitsplan/rueckmeldungen/:id`, Autor oder Planung; Status
+  bleibt). Test in `arbeitsplan-phase3.e2e`.
+- **Rückmeldungen**: Status farblich als Badge hervorgehoben.
+- **Duplizieren (D07)**: eigener Dialog – Zuständigkeit (Hauptverantwortlicher)
+  und Umsetzungszeitpunkt (Plan-/Fälligkeitstermin) vor dem Kopieren wählbar.
+- **Planungsübersicht**: Spalte „Techn. Platz" ergänzt (zusätzlich zum Kurztext).
+- **Tagesübersicht**: zeigt die SAP-Auftragsnummer des zugehörigen IH-Auftrags
+  mit Kopier-Button.
+- **Schichtbucheintrag aus Rückmeldung**: Dialog erzeugt eine Störung,
+  vorbelegt aus Aufgabe/IH-Auftrag/Rückmeldung (SAP-Nr./TAG/Beschreibung), vor
+  dem Speichern editierbar (AP-MA-007; die Join-Historisierung folgt).
+- **Meine Aufgaben**: Fälligkeits-Filter „Heute / Morgen / Nächste Woche / Alle".
+
 Die vollständige Tabelle AT-37–65 (Entscheidungsprotokoll) wird mit den jeweiligen
 Phasen ergänzt (U11).
 

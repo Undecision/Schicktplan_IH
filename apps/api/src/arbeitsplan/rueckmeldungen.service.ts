@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { ForbiddenException } from "@nestjs/common";
 import {
   ArbeitsplanBenachrichtigungTyp,
   AufgabeMitarbeiterRolle,
@@ -10,6 +11,7 @@ import {
   type Paginated,
   type RueckmeldungFilter,
   type RueckmeldungUebersichtItem,
+  type UpdateRueckmeldungRequest,
 } from "@schichtbuch/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { BenachrichtigungenService } from "./benachrichtigungen.service";
@@ -131,6 +133,33 @@ export class RueckmeldungenService {
       zielMitarbeiterName: r.zielMitarbeiter?.name ?? null,
     }));
     return { items, total, page, pageSize };
+  }
+
+  /**
+   * Nachträgliche Korrektur von Text/Begründung einer Rückmeldung (z. B. nach
+   * Abschluss). Die Statusentscheidung bleibt unverändert; ändern darf der Autor
+   * oder wer Aufgaben verwaltet.
+   */
+  async aktualisiere(user: AuthenticatedUser, id: string, dto: UpdateRueckmeldungRequest) {
+    const vorhanden = await this.prisma.rueckmeldung.findUnique({
+      where: { id },
+      select: { id: true, autorId: true },
+    });
+    if (!vorhanden) throw new NotFoundException("Rückmeldung nicht gefunden.");
+    const darfVerwalten = user.permissions.includes("arbeitsplan:aufgaben:manage" as never);
+    if (vorhanden.autorId !== user.id && !darfVerwalten) {
+      throw new ForbiddenException("Nur der Autor oder die Planung darf die Rückmeldung ändern.");
+    }
+    if (dto.text !== undefined && !dto.text.trim()) {
+      throw new BadRequestException("Rückmeldetext darf nicht leer sein.");
+    }
+    return this.prisma.rueckmeldung.update({
+      where: { id },
+      data: {
+        ...(dto.text !== undefined ? { text: dto.text } : {}),
+        ...(dto.grund !== undefined ? { grund: dto.grund } : {}),
+      },
+    });
   }
 
   private pruefePflichtfelder(dto: CreateRueckmeldungRequest) {
