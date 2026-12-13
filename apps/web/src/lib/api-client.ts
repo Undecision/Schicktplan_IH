@@ -18,6 +18,10 @@ export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "/api",
   // Für den httpOnly-Refresh-Cookie (siehe /auth/refresh).
   withCredentials: true,
+  // Arrays als wiederholte Schlüssel senden (`ids=a&ids=b`) statt `ids[]=a`:
+  // Express 5 wertet nur diese Form als Array aus; die Klammer-Variante käme
+  // als unbekanntes Feld „ids[]" an und würde von der Validierung abgelehnt.
+  paramsSerializer: { indexes: null },
 });
 
 apiClient.interceptors.request.use((config) => {
