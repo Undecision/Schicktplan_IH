@@ -58,3 +58,18 @@ export interface Anhang {
   hochgeladenVon: Referenz;
   createdAt: string;
 }
+
+/**
+ * Anhang-Metadaten im Modul „Arbeitsplan" (U14). Hängt an genau einem Ziel –
+ * einer Aufgabe ODER einer Rückmeldung. Erlaubte Typen/Größe wie oben.
+ */
+export interface ArbeitsplanAnhang {
+  id: string;
+  aufgabeId: string | null;
+  rueckmeldungId: string | null;
+  dateiname: string;
+  mime: string;
+  groesse: number;
+  hochgeladenVon: Referenz;
+  createdAt: string;
+}

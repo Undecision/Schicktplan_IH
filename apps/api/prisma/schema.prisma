@@ -72,6 +72,11 @@ model User {
 
   // Modul „Arbeitsplan" (Phase 2)
   arbeitsplanBenachrichtigungen ArbeitsplanBenachrichtigung[] @relation("BenachrichtigungEmpfaenger")
+  hochgeladeneArbeitsplanAnhaenge ArbeitsplanAnhang[]         @relation("ArbeitsplanAnhangUploader")
+
+  // Modul „Arbeitsplan" (Phase 4 – Wartung/Import)
+  importProtokolle    ImportProtokoll[]
+  benutzerEinstellungen BenutzerEinstellung[]
 
   @@map("users")
 }
@@ -184,9 +189,10 @@ model TechnischerPlatz {
   updatedAt     DateTime  @updatedAt
   deletedAt     DateTime?
 
-  fachbereich Fachbereich?         @relation(fields: [fachbereichId], references: [id])
-  eintraege   Schichtbucheintrag[]
-  ihAuftraege IhAuftrag[]
+  fachbereich        Fachbereich?             @relation(fields: [fachbereichId], references: [id])
+  eintraege          Schichtbucheintrag[]
+  ihAuftraege        IhAuftrag[]
+  anlagenZuordnungen AnlageTechnischerPlatz[]
 
   @@index([fachbereichId])
   @@map("technische_plaetze")
@@ -225,6 +231,7 @@ model SchichtDefinition {
   arbeitsanweisungen Arbeitsanweisung[]
   aufgaben           Aufgabe[]
   zielRueckmeldungen Rueckmeldung[]       @relation("RueckmeldungZielschicht")
+  wplZellen          WplZelle[]
 
   @@map("schicht_definitionen")
 }
@@ -566,12 +573,13 @@ model IhAuftrag {
   technischerPlatzId      String?         @db.Uuid
   technischerPlatzCodeRoh String?
   fachbereichId           String?         @db.Uuid
-  /// Anlage-Relation folgt in Phase 4 (nur Roh-Spalte für Vorwärtskompatibilität).
+  /// Anlagenzuordnung (E3) – Grundlage für Wartung/Wochenplan (Phase 4).
   anlageId                String?         @db.Uuid
   produktionsbereich      String?
 
   technischerPlatz TechnischerPlatz? @relation(fields: [technischerPlatzId], references: [id])
   fachbereich      Fachbereich?      @relation(fields: [fachbereichId], references: [id])
+  anlage           Anlage?           @relation(fields: [anlageId], references: [id])
   aufgaben         Aufgabe[]
 
   createdAt DateTime  @default(now())
@@ -623,6 +631,7 @@ model Aufgabe {
   rueckmeldungen   Rueckmeldung[]
   zeitbuchungen    Zeitbuchung[]
   benachrichtigungen ArbeitsplanBenachrichtigung[]
+  anhaenge         ArbeitsplanAnhang[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -676,6 +685,7 @@ model Rueckmeldung {
   zielMitarbeiter User?              @relation("RueckmeldungZielMitarbeiter", fields: [zielMitarbeiterId], references: [id])
   korrigiert      Rueckmeldung?      @relation("RueckmeldungKorrektur", fields: [korrigiertRueckmeldungId], references: [id])
   korrekturen     Rueckmeldung[]     @relation("RueckmeldungKorrektur")
+  anhaenge        ArbeitsplanAnhang[]
 
   createdAt DateTime @default(now())
 
@@ -745,6 +755,273 @@ model ArbeitsplanBenachrichtigung {
   @@index([empfaengerId, gelesenAm])
   @@index([createdAt])
   @@map("arbeitsplan_benachrichtigungen")
+}
+
+/// Dateianhang an einer Aufgabe ODER Rückmeldung (U14). Genau eines der beiden
+/// Ziele ist gesetzt (DB-CHECK). Binärdaten liegen in MinIO (objectKey); hier
+/// nur Metadaten. Gelöschte Ziele entfernen ihre Anhänge kaskadierend; das
+/// MinIO-Objekt räumt der Service beim Löschen separat auf.
+model ArbeitsplanAnhang {
+  id               String  @id @default(uuid()) @db.Uuid
+  aufgabeId        String? @db.Uuid
+  rueckmeldungId   String? @db.Uuid
+  hochgeladenVonId String  @db.Uuid
+  dateiname        String
+  mime             String
+  groesse          Int
+  objectKey        String  @unique
+
+  aufgabe        Aufgabe?      @relation(fields: [aufgabeId], references: [id], onDelete: Cascade)
+  rueckmeldung   Rueckmeldung? @relation(fields: [rueckmeldungId], references: [id], onDelete: Cascade)
+  hochgeladenVon User          @relation("ArbeitsplanAnhangUploader", fields: [hochgeladenVonId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([aufgabeId])
+  @@index([rueckmeldungId])
+  @@map("arbeitsplan_anhaenge")
+}
+
+// ===========================================================================
+// Modul „Arbeitsplan" – Phase 4 (Wartung / Wochenplan / Import): Fundament.
+// Reine Datenmodell-Vorbereitung; Import-/Übergabe-Logik folgt mit U02/U04.
+// ===========================================================================
+
+enum WartungsereignisTyp {
+  WARTUNG
+  REVISION
+}
+
+/// WPL-Zellstatus (P=Produktion, S=Stillstand, W=Wartung, R=Revision), wie in
+/// der Excel-Quelle kodiert (Matrix-Farben: P grün, S rot, W gelb, R blau).
+enum WplStatus {
+  P
+  S
+  W
+  R
+}
+
+enum VorlageTyp {
+  WARTUNGSUEBERGABE
+}
+
+enum WartungsuebergabeStatus {
+  ENTWURF
+  VERSENDET
+  ABGESCHLOSSEN
+}
+
+enum ImportArt {
+  SAP
+  WPL
+}
+
+enum ImportAusloeser {
+  MANUELL
+  ZEITPLAN
+}
+
+enum ImportErgebnis {
+  ERFOLG
+  TEILWEISE
+  FEHLER
+}
+
+/// Anlage (E3): fasst technische Plätze zusammen und ist Bezugspunkt für
+/// Wochenplan, Wartungsereignisse und Übergabeprotokolle.
+model Anlage {
+  id                 String   @id @default(uuid()) @db.Uuid
+  kennung            String   @unique
+  bezeichnung        String
+  produktionsbereich String?
+  /// Bezeichnung in der Wochenplan-Quelle (Matching, U02).
+  wplBezeichnung     String?
+  empfaengerAn       String[]
+  empfaengerCc       String[]
+  protokollVorlageId String?  @db.Uuid
+  aktiv              Boolean  @default(true)
+
+  protokollVorlage   Vorlage?                 @relation("AnlageProtokollVorlage", fields: [protokollVorlageId], references: [id])
+  technischePlaetze  AnlageTechnischerPlatz[]
+  wartungsereignisse Wartungsereignis[]
+  ihAuftraege        IhAuftrag[]
+  wplZellen          WplZelle[]
+  wartungsuebergaben Wartungsuebergabe[]
+  vorlagen           Vorlage[]                @relation("VorlageAnlage")
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([produktionsbereich])
+  @@map("anlagen")
+}
+
+/// Historisierte n:m-Zuordnung Anlage ↔ technischer Platz (E3). Änderungen
+/// ordnen Altwartungen NICHT neu zu – alte Zuordnungen bleiben mit gueltigBis.
+model AnlageTechnischerPlatz {
+  id                 String    @id @default(uuid()) @db.Uuid
+  anlageId           String    @db.Uuid
+  technischerPlatzId String    @db.Uuid
+  gueltigVon         DateTime?
+  gueltigBis         DateTime?
+
+  anlage           Anlage           @relation(fields: [anlageId], references: [id], onDelete: Cascade)
+  technischerPlatz TechnischerPlatz @relation(fields: [technischerPlatzId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([anlageId])
+  @@index([technischerPlatzId])
+  @@map("anlage_technische_plaetze")
+}
+
+/// Wartungsereignis (E16): zusammengefasste, unmittelbar aufeinanderfolgende
+/// W-/R-Schichten einer Anlage (auch über Mitternacht) mit eigener ID.
+model Wartungsereignis {
+  id       String              @id @default(uuid()) @db.Uuid
+  anlageId String              @db.Uuid
+  typ      WartungsereignisTyp
+  beginn   DateTime
+  ende     DateTime
+
+  anlage             Anlage              @relation(fields: [anlageId], references: [id])
+  wplZellen          WplZelle[]
+  wartungsuebergaben Wartungsuebergabe[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([anlageId])
+  @@index([beginn])
+  @@map("wartungsereignisse")
+}
+
+/// Ein Wochenplan-Importlauf = eine Version (E18). Alle Stände bleiben
+/// archiviert; genau einer ist der aktuell gültige (`istAktuell`).
+model WplImport {
+  id                String   @id @default(uuid()) @db.Uuid
+  istAktuell        Boolean  @default(false)
+  importProtokollId String?  @db.Uuid
+
+  importProtokoll ImportProtokoll? @relation(fields: [importProtokollId], references: [id])
+  zellen          WplZelle[]
+
+  createdAt DateTime @default(now())
+
+  @@index([istAktuell])
+  @@map("wpl_importe")
+}
+
+/// Einzelne Wochenplan-Zelle (Anlage × Datum × Schicht) mit Status und Text.
+model WplZelle {
+  id                 String    @id @default(uuid()) @db.Uuid
+  wplImportId        String    @db.Uuid
+  anlageId           String    @db.Uuid
+  datum              DateTime  @db.Date
+  schichtId          String    @db.Uuid
+  status             WplStatus
+  zelltext           String?
+  wartungsereignisId String?   @db.Uuid
+
+  wplImport        WplImport         @relation(fields: [wplImportId], references: [id], onDelete: Cascade)
+  anlage           Anlage            @relation(fields: [anlageId], references: [id])
+  schicht          SchichtDefinition @relation(fields: [schichtId], references: [id])
+  wartungsereignis Wartungsereignis? @relation(fields: [wartungsereignisId], references: [id])
+
+  @@index([wplImportId])
+  @@index([anlageId, datum])
+  @@index([wartungsereignisId])
+  @@map("wpl_zellen")
+}
+
+/// Versionierte Protokollvorlage (E11/AP-AD-004); nie überschrieben.
+model Vorlage {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String
+  typ         VorlageTyp
+  version     Int        @default(1)
+  objectKey   String
+  istStandard Boolean    @default(false)
+  anlageId    String?    @db.Uuid
+  platzhalter Json?
+
+  anlage             Anlage?             @relation("VorlageAnlage", fields: [anlageId], references: [id])
+  anlagenAlsStandard Anlage[]            @relation("AnlageProtokollVorlage")
+  wartungsuebergaben Wartungsuebergabe[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([typ])
+  @@index([anlageId])
+  @@map("vorlagen")
+}
+
+/// Wartungsübergabe-Protokoll (AP-WR-005…007) inkl. signiertem Rückläufer (E11).
+model Wartungsuebergabe {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  wartungsereignisId     String                  @db.Uuid
+  anlageId               String                  @db.Uuid
+  vorlageId              String?                 @db.Uuid
+  vorlageVersion         Int?
+  pdfObjectKey           String?
+  signiertesPdfObjectKey String?
+  status                 WartungsuebergabeStatus @default(ENTWURF)
+  uebergabe              Json?
+  rueckgabe              Json?
+  empfaengerSnapshot     Json?
+
+  wartungsereignis Wartungsereignis @relation(fields: [wartungsereignisId], references: [id], onDelete: Cascade)
+  anlage           Anlage           @relation(fields: [anlageId], references: [id])
+  vorlage          Vorlage?         @relation(fields: [vorlageId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([wartungsereignisId])
+  @@index([anlageId])
+  @@index([status])
+  @@map("wartungsuebergaben")
+}
+
+/// Import-Protokoll (E7): ein Datensatz je Import-Lauf (SAP oder WPL).
+model ImportProtokoll {
+  id                 String          @id @default(uuid()) @db.Uuid
+  art                ImportArt
+  ausloeser          ImportAusloeser
+  benutzerId         String?         @db.Uuid
+  dateiname          String?
+  gestartetAm        DateTime        @default(now())
+  beendetAm          DateTime?
+  anzahlNeu          Int             @default(0)
+  anzahlAktualisiert Int             @default(0)
+  anzahlFehler       Int             @default(0)
+  fehlerDetails      Json?
+  ergebnis           ImportErgebnis?
+
+  benutzer   User?       @relation(fields: [benutzerId], references: [id])
+  wplImporte WplImport[]
+
+  @@index([art])
+  @@index([gestartetAm])
+  @@map("import_protokolle")
+}
+
+/// Persönliche, geräteübergreifende Einstellungen je Nutzer (E5).
+model BenutzerEinstellung {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  key    String
+  wert   Json
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@map("benutzer_einstellungen")
 }
 
 /// Globale App-Einstellungen als Key-Value (P: konfigurierbare UI). Aktuell

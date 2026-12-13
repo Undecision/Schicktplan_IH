@@ -85,6 +85,20 @@ werden in dieser Phase manuell angelegt.
   Auftragsdetail mit Aufgabenerstellung, Duplizieren und Export, werksweite
   Rückmeldungsübersicht.
 
+## Modul „Arbeitsplan" – Anhänge (U14) + Phase-4-Fundament
+
+- **Anhänge an Aufgaben/Rückmeldungen (U14):** eigene Tabelle `arbeitsplan_anhaenge`
+  mit DB-CHECK (genau ein Ziel – Aufgabe ODER Rückmeldung), MinIO-Speicher +
+  Virenscan-Hook wiederverwendet. Tests `apps/api/test/arbeitsplan-anhaenge.e2e-spec.ts`:
+  Upload/Liste, 404 bei unbekanntem Ziel, CHECK-Constraint, Löschrecht
+  (Hochladender oder Planung). Frontend: Upload/Vorschau/Download je Aufgabe und
+  je Rückmeldung.
+- **Phase-4-Fundament (Wartung):** Datenmodell + Migration
+  `arbeitsplan_wartung_fundament` für Anlagen (E3), Wartungsereignisse (E16),
+  Wochenplan-Versionierung (E18), Vorlagen/Übergaben (E11), Import-Protokolle (E7)
+  und persönliche Einstellungen (E5). Noch ohne Services/Import – das eigentliche
+  WPL-Einlesen und die Übergabe-Erstellung folgen mit den Mustern U02/U04.
+
 Die vollständige Tabelle AT-37–65 (Entscheidungsprotokoll) wird mit den jeweiligen
 Phasen ergänzt (U11).
 

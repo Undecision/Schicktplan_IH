@@ -119,3 +119,11 @@ Grundlage: `docs/pflichtenheft-arbeitsplan.md` (V0.2).
   und -detail, Aufgabenerstellung/-zuweisung, Duplizieren (D07),
   Rückmeldungsübersicht (E21) und Exporte als XLSX/PDF (D08); ohne den
   dateibasierten SAP-Import (folgt mit Mustern U01)
+- **Anhänge (U14)** – Datei-Uploads an Aufgaben und Rückmeldungen (Bilder/PDF/
+  Office/TXT/Video, Vorschau, Download), MinIO-Speicher + Virenscan-Hook
+  wiederverwendet; eigene Tabelle mit Ziel-CHECK (Aufgabe ODER Rückmeldung)
+- **Phase 4 (Wartung) – Fundament vorbereitet:** Datenmodell + Migration für
+  Anlagen (E3), Wartungsereignisse (E16), Wochenplan-Versionierung (E18:
+  `wpl_importe`/`wpl_zellen`), Vorlagen + Wartungsübergaben (E11), Import-
+  Protokolle (E7) und persönliche Einstellungen (E5). Import-/Übergabe-Logik
+  und WPL-Einlesen folgen (WPL-Muster U02)

@@ -9,6 +9,7 @@ import { AufgabePrioritaetBadge, AufgabeStatusBadge } from "./aufgabe-badges";
 import { useAufgabe } from "./queries";
 import { RueckmeldeDialog } from "./rueckmelde-dialog";
 import { ZeitbuchungDialog } from "./zeitbuchung-dialog";
+import { ArbeitsplanAnhaenge } from "./arbeitsplan-anhaenge";
 import { formatDatum, formatDatumZeit, formatDauer, formatZeit } from "./format";
 
 function Zeile({ label, wert }: { label: string; wert: React.ReactNode }) {
@@ -185,11 +186,21 @@ export function AufgabeDetailPage() {
                   </div>
                   <p className="mt-0.5 whitespace-pre-wrap text-sm">{r.text}</p>
                   {r.grund && <p className="text-xs text-muted-foreground">Grund: {r.grund}</p>}
+                  <div className="mt-2">
+                    <ArbeitsplanAnhaenge ziel="rueckmeldungen" zielId={r.id} titel="Anhänge" />
+                  </div>
                 </li>
               ))}
             </ol>
           )}
         </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Anhänge der Aufgabe</CardTitle>
+        </CardHeader>
+        <CardContent>{id && <ArbeitsplanAnhaenge ziel="aufgaben" zielId={id} />}</CardContent>
       </Card>
 
       {id && (

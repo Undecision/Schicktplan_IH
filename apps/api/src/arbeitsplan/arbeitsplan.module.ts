@@ -12,6 +12,9 @@ import { BenachrichtigungenService } from "./benachrichtigungen.service";
 import { RueckmeldungenController } from "./rueckmeldungen.controller";
 import { ExportController } from "./export.controller";
 import { ArbeitsplanExportService } from "./arbeitsplan-export.service";
+import { ArbeitsplanAnhaengeController } from "./arbeitsplan-anhaenge.controller";
+import { ArbeitsplanAnhaengeService } from "./arbeitsplan-anhaenge.service";
+import { VirusScanService } from "../anhaenge/virus-scan.service";
 
 /**
  * Modul „Arbeitsplan" – Phase 1 (Fundament) + Phase 2 (Meine Aufgaben):
@@ -29,6 +32,7 @@ import { ArbeitsplanExportService } from "./arbeitsplan-export.service";
     BenachrichtigungenController,
     RueckmeldungenController,
     ExportController,
+    ArbeitsplanAnhaengeController,
   ],
   providers: [
     IhAuftraegeService,
@@ -37,6 +41,8 @@ import { ArbeitsplanExportService } from "./arbeitsplan-export.service";
     ZeitbuchungenService,
     BenachrichtigungenService,
     ArbeitsplanExportService,
+    ArbeitsplanAnhaengeService,
+    VirusScanService,
   ],
   exports: [IhAuftraegeService, AufgabenService, RueckmeldungenService, ZeitbuchungenService],
 })
